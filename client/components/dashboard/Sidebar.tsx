@@ -77,7 +77,7 @@ const NAV_BY_ROLE: Record<UserRole, NavGroup[]> = {
       items: [
         {
           href: "/dashboard/operator/trains",
-          label: "Assigned trains",
+          label: "Trains",
           icon: TrainFront,
         },
         { href: "/dashboard/operator/journeys", label: "Journeys", icon: CalendarRange },
@@ -93,6 +93,7 @@ const NAV_BY_ROLE: Record<UserRole, NavGroup[]> = {
       heading: "Travel",
       items: [
         { href: "/#search", label: "Search trains", icon: Search },
+        { href: "/dashboard/passenger/trains", label: "Trains", icon: TrainFront },
         { href: "/dashboard/passenger/bookings", label: "My bookings", icon: Ticket },
         { href: "/dashboard/passenger/tickets", label: "My tickets", icon: QrCode },
         { href: "/#help", label: "Help centre", icon: LifeBuoy },

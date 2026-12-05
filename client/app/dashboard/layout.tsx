@@ -7,6 +7,7 @@ import { dashboardPathForRole, getUserRole, requireSession } from "@/lib/auth-gu
  * Every dashboard route requires a signed-in session (see
  * `requireSession`); per-role pages additionally check their role.
  */
+
 export default async function DashboardLayout({
   children,
 }: {
