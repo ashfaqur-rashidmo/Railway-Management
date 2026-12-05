@@ -1,5 +1,84 @@
+import Link from "next/link";
+import {
+  Activity,
+  ArrowRight,
+  CalendarRange,
+  CreditCard,
+  MapPin,
+  Ticket,
+  TrainFront,
+  UserCog,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { requireRole } from "@/lib/auth-guards";
-import { USER_ROLES } from "@/lib/roles";
+
+type AdminSection = {
+  href: string;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+  implemented: boolean;
+};
+
+const ADMIN_SECTIONS: AdminSection[] = [
+  {
+    href: "/dashboard/admin/users",
+    label: "Users & roles",
+    description: "Mark users as passenger, operator, or admin.",
+    icon: Users,
+    implemented: true,
+  },
+  {
+    href: "/dashboard/admin/operators",
+    label: "Operators",
+    description: "Manage operator accounts and train assignments.",
+    icon: UserCog,
+    implemented: false,
+  },
+  {
+    href: "/dashboard/admin/trains",
+    label: "Trains",
+    description: "Manage trains across the whole platform.",
+    icon: TrainFront,
+    implemented: false,
+  },
+  {
+    href: "/dashboard/admin/stations",
+    label: "Stations",
+    description: "Create and manage railway stations.",
+    icon: MapPin,
+    implemented: false,
+  },
+  {
+    href: "/dashboard/admin/journeys",
+    label: "Journeys",
+    description: "Schedule journeys with capacity up to 100 seats.",
+    icon: CalendarRange,
+    implemented: false,
+  },
+  {
+    href: "/dashboard/admin/bookings",
+    label: "Bookings",
+    description: "View all passenger bookings.",
+    icon: Ticket,
+    implemented: false,
+  },
+  {
+    href: "/dashboard/admin/payments",
+    label: "Payments",
+    description: "View payment records and flagged cases.",
+    icon: CreditCard,
+    implemented: false,
+  },
+  {
+    href: "/dashboard/admin/activity",
+    label: "Activity",
+    description: "Monitor platform activity.",
+    icon: Activity,
+    implemented: false,
+  },
+];
 
 export default async function AdminDashboardPage() {
   const session = await requireRole("admin");
@@ -13,29 +92,53 @@ export default async function AdminDashboardPage() {
           Welcome, {name}
         </h1>
         <p className="max-w-2xl text-sm leading-6 text-slate-600">
-          Manage users, roles, operators, trains, bookings, payments, and platform activity.
+          Manage users, operators, trains, stations, journeys, bookings,
+          payments, and platform activity from here.
         </p>
       </header>
 
-      <section id="users-roles" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="font-heading text-lg font-bold text-slate-900">Users & roles</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          Supported roles are shown below. Admin role assignment is server-side only; no user-management API is connected yet.
-        </p>
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {USER_ROLES.map((role) => (
-            <li key={role} className="rounded-full border border-slate-200 bg-paper px-3 py-1 text-sm font-medium text-slate-800">
-              {role}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="font-heading text-lg font-bold text-slate-900">Platform data</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          No admin data source is connected yet. This page is protected server-side to admins only.
-        </p>
+      <section
+        aria-label="Admin sections"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {ADMIN_SECTIONS.map((section) => {
+          const Icon = section.icon;
+          return (
+            <Link
+              key={section.href}
+              href={section.href}
+              className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-rail/40"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-rail">
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                {section.implemented ? (
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-rail">
+                    Ready
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+                    Coming soon
+                  </span>
+                )}
+              </div>
+              <h2 className="mt-4 font-heading text-base font-bold text-slate-900">
+                {section.label}
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-slate-600">
+                {section.description}
+              </p>
+              <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-rail">
+                Open
+                <ArrowRight
+                  className="size-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </span>
+            </Link>
+          );
+        })}
       </section>
     </div>
   );

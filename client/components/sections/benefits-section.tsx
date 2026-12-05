@@ -7,7 +7,7 @@ const icons = { ticket: Ticket, wallet: Wallet };
 
 export function BenefitsSection() {
   return (
-    <section className="bg-white py-20 sm:py-24">
+    <section id="how-it-works" className="scroll-mt-16 bg-white py-20 sm:py-24">
       <Container>
         <SectionHeading
           eyebrow="Why travel with us"

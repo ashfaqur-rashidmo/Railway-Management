@@ -6,7 +6,7 @@ import { faqs } from "@/lib/content";
 
 export function FaqSection() {
   return (
-    <section id="about" className="bg-white py-20 sm:py-24">
+    <section id="help" className="scroll-mt-16 bg-white py-20 sm:py-24">
       <Container className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <div>
           <SectionHeading

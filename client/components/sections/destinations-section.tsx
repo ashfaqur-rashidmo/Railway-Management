@@ -7,7 +7,7 @@ import { destinations } from "@/lib/content";
 
 export function DestinationsSection() {
   return (
-    <section id="destinations" className="bg-paper py-20 sm:py-24">
+    <section id="destinations" className="scroll-mt-16 bg-paper py-20 sm:py-24">
       <Container>
         <div className="flex flex-wrap items-end justify-between gap-6">
           <SectionHeading

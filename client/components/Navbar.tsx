@@ -1,34 +1,36 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { Brand } from "@/components/ui/brand";
 import { Container } from "@/components/ui/container";
 import { navLinks } from "@/lib/content";
 import { AuthNavActions } from "@/components/auth/AuthNavActions";
-import Link from "next/link";
 
 export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-      <Container className="flex h-16 items-center justify-between gap-6">
-        <Brand />
+    <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white">
+      <Container className="grid h-16 grid-cols-[1fr_auto] items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
+        <div className="flex items-center">
+          <Brand />
+        </div>
 
-        <nav className="hidden items-center gap-7 lg:flex" aria-label="Main navigation">
+        <nav className="hidden items-center justify-center gap-9 lg:flex" aria-label="Main navigation">
           {navLinks.map((link) => (
-            <a
+            <Link
               key={link.label}
               href={link.href}
-              className="relative py-5 text-[13px] font-medium text-slate-500 transition-colors hover:text-rail"
+              className="text-[13px] font-medium text-slate-500 transition-colors hover:text-slate-900"
             >
               {link.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="hidden items-center justify-end gap-1.5 lg:flex">
           <AuthNavActions />
         </div>
 
@@ -38,7 +40,7 @@ export function Navbar() {
           aria-expanded={menuOpen}
           aria-controls="navbar-mobile-nav"
           aria-label={menuOpen ? "Close menu" : "Open menu"}
-          className="grid size-10 place-items-center rounded-lg border border-slate-200 text-slate-800 lg:hidden"
+          className="grid size-10 place-items-center justify-self-end rounded-lg border border-slate-200 text-slate-800 lg:hidden"
         >
           {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>

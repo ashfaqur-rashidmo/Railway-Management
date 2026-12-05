@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/footer";
 
 const inter = Inter({
   variable: "--font-sans",
@@ -31,11 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${inter.variable} ${spaceGrotesk.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-paper">
-        <Navbar />
-        {children}
-        <Footer />
-        </body>
+      <body className="min-h-full flex flex-col bg-paper">{children}</body>
     </html>
   );
 }

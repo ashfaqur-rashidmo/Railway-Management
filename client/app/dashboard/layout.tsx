@@ -2,6 +2,11 @@ import type { ReactNode } from "react";
 import { DashboardSidebar } from "@/components/dashboard/Sidebar";
 import { dashboardPathForRole, getUserRole, requireSession } from "@/lib/auth-guards";
 
+/**
+ * Shared dashboard shell for passenger, operator, and admin.
+ * Every dashboard route requires a signed-in session (see
+ * `requireSession`); per-role pages additionally check their role.
+ */
 export default async function DashboardLayout({
   children,
 }: {
@@ -14,8 +19,15 @@ export default async function DashboardLayout({
 
   return (
     <div className="min-h-screen bg-paper lg:flex">
-      <DashboardSidebar role={role} name={name} homeHref={homeHref} />
-      <main className="min-w-0 flex-1 px-5 py-6 sm:px-8">{children}</main>
+      <DashboardSidebar
+        role={role}
+        name={name}
+        email={session.user.email}
+        homeHref={homeHref}
+      />
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        {children}
+      </main>
     </div>
   );
 }

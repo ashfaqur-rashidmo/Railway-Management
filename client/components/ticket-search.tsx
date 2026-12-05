@@ -125,7 +125,7 @@ export function TicketSearch() {
       id="search"
       role="search"
       aria-label="Search train tickets"
-      className="rounded-xl border border-white/40 bg-white p-4 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.55)] sm:p-5"
+      className="scroll-mt-24 rounded-xl border border-white/40 bg-white p-4 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.55)] sm:p-5"
     >
       <div className="mb-4 flex items-center gap-5 border-b border-slate-100">
         {(

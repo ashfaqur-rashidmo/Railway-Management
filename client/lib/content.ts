@@ -1,9 +1,8 @@
 export const navLinks = [
-  { label: "Home", href: "#home" },
-  { label: "Search Tickets", href: "#search" },
-  { label: "Destinations", href: "#destinations" },
-  { label: "About", href: "#about" },
-  { label: "Contact", href: "#contact" },
+  { label: "Search trains", href: "/#search" },
+  { label: "Popular routes", href: "/#destinations" },
+  { label: "How it works", href: "/#how-it-works" },
+  { label: "Help", href: "/#help" },
 ];
 
 export const benefits = [

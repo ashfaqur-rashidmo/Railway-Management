@@ -23,6 +23,7 @@ export function RoleSelect({
   name,
   id,
   className,
+  ariaLabel,
 }: {
   value?: UserRole;
   onValueChange?: (role: UserRole) => void;
@@ -30,6 +31,7 @@ export function RoleSelect({
   name?: string;
   id?: string;
   className?: string;
+  ariaLabel?: string;
 }) {
   return (
     <Select
@@ -42,7 +44,7 @@ export function RoleSelect({
         }
       }}
     >
-      <SelectTrigger id={id} className={cn("w-full", className)}>
+      <SelectTrigger id={id} aria-label={ariaLabel} className={cn("w-full", className)}>
         <SelectValue placeholder="Select role" />
       </SelectTrigger>
       <SelectContent>

@@ -1,10 +1,9 @@
 import { betterAuth } from "better-auth";
-import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { mongoClient, db } from "@/lib/db";
 import { DEFAULT_USER_ROLE } from "@/lib/roles";
 
-const client = new MongoClient(process.env.MONGODB_URI as string);
-const db = client.db("railway-express-tickets");
+const client = mongoClient;
 
 export const auth = betterAuth({
   emailAndPassword: {
