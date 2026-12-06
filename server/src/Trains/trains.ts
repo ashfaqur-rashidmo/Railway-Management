@@ -7,7 +7,7 @@ interface Train {
   _id?: ObjectId;
   code: string;
   name: string;
-  trainNumber: string;
+  trainNumber?: string;
   assignedOperatorIds: ObjectId[];
   active: boolean;
   createdAt: Date;

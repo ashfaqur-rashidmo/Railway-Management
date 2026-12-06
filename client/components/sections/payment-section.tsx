@@ -1,45 +1,59 @@
-import Image from "next/image";
 import { LockKeyhole } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { paymentMethods } from "@/lib/content";
+import { paymentMethods, paymentLogos } from "@/lib/content";
+
+function LogoBadge({ name }: { name: string }) {
+  const src = paymentLogos[name as keyof typeof paymentLogos];
+  if (!src) return null;
+  return (
+    <img
+      src={src}
+      alt={name}
+      className="h-5 w-auto object-contain"
+      decoding="async"
+    />
+  );
+}
 
 export function PaymentSection() {
   return (
-    <section className="bg-paper py-20 sm:py-24">
-      <Container>
-        <SectionHeading
-          eyebrow="Payment"
-          title="Pay the way you already live"
-          description="Use the mobile wallet you trust. Your seat is confirmed the moment your payment clears."
-          align="center"
-        />
+    <section className="bg-white py-20 sm:py-24">
+      <Container className="lg:grid lg:grid-cols-2 lg:gap-16 lg:items-start">
+        <div className="mb-12 lg:mb-0 lg:w-3/5">
+          <SectionHeading
+            eyebrow="Payment"
+            title="Pay the way you already pay."
+            description="Every payment runs through SSLCommerz and is verified on our server before your seat is confirmed. No card details or PINs ever reach RailBondhu."
+          />
+          <div className="mt-8 flex items-center gap-1.5">
+            <LockKeyhole className="size-3.5 text-rail" />
+            <p className="text-sm font-medium text-slate-900">
+              Secured by SSLCommerz
+            </p>
+          </div>
+        </div>
 
-        <div className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
+        <div className="grid gap-4">
           {paymentMethods.map((method) => (
             <div
-              key={method.name}
-              className="flex flex-col items-center rounded-xl border border-slate-200 bg-white px-5 py-6 text-center"
+              key={method.category}
+              className="grid grid-cols-3 items-center gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4"
             >
-              <Image
-                src={method.logo}
-                alt={`${method.name} logo`}
-                width={56}
-                height={28}
-                className="h-8 w-auto object-contain"
-              />
-              <h3 className="mt-4 text-base font-bold text-slate-900">{method.name}</h3>
-              <p className="mt-1 text-xs leading-5 text-slate-500">
-                {method.description}
-              </p>
+              <div className="col-span-1">
+                <p className="text-sm font-semibold text-slate-900">{method.category}</p>
+              </div>
+              <div className="col-span-1">
+                <p className="text-xs text-slate-500 leading-5">{method.description}</p>
+              </div>
+              <div className="col-span-1 flex justify-end gap-2">
+                {method.logos.map((logo) => (
+                  <LogoBadge key={logo} name={logo} />
+                ))}
+              </div>
             </div>
           ))}
         </div>
-
-        <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-500">
-          <LockKeyhole className="size-3.5 text-rail" />
-          Encrypted checkout. We never store your wallet details.
-        </p>
       </Container>
     </section>
   );

@@ -1,116 +1,193 @@
 export const navLinks = [
   { label: "Search trains", href: "/#search" },
   { label: "Popular routes", href: "/#destinations" },
-  { label: "How it works", href: "/#how-it-works" },
+  { label: "How it works", href: "/#features" },
   { label: "Help", href: "/#help" },
 ];
 
-export const benefits = [
+export const features = [
   {
-    title: "Seamless booking",
+    title: "Never overbooked",
     description:
-      "Search, compare and pay for your seat in one place. Your e-ticket lands in your inbox the moment you confirm.",
-    icon: "ticket",
+      "Every seat is reserved atomically, so two people can never buy the last one.",
+    badge: "CHA-23",
+    badgeDetail: "Held for you · 09:42",
   },
   {
-    title: "Value for every ticket",
+    title: "Secure payments",
     description:
-      "Clear fares, no hidden charges, and the best available seat for your route and budget.",
-    icon: "wallet",
+      "Card and mobile banking payments go through SSLCommerz and are verified on our server.",
+    badge: null,
+    badgeDetail: null,
+    paymentLogos: true,
+  },
+  {
+    title: "Paperless tickets",
+    description:
+      "Your PNR ticket lives in your account. Print it or show it on your phone.",
+    badge: "K7Q2XM",
+    badgeDetail: "Sent by SMS and email",
   },
 ] as const;
 
 export const destinations = [
   {
-    city: "Dhaka",
-    route: "The heart of it all",
+    city: "Dhaka → Chattogram",
+    route: "Subarna, Sonar Bangla · from 5h 10m",
     image: "/Photo.png",
   },
   {
-    city: "Sylhet",
-    route: "Tea gardens & hills",
+    city: "Dhaka → Cox's Bazar",
+    route: "Overnight to the sea · 8h 50m",
+    image: "/Photo_2.png",
+  },
+  {
+    city: "Dhaka → Sylhet",
+    route: "Through tea country · 6h 40m",
     image: "/Photo_3.png",
   },
   {
-    city: "Chattogram",
-    route: "The port city",
+    city: "Dhaka → Rajshahi",
+    route: "Silk City Express · 6h 15m",
     image: "/Photo_4.png",
   },
 ];
 
-export type DepartureStatus = "On time" | "Delayed" | "Boarding";
+export type DepartureStatus = "On time" | "Delayed" | "Boarding" | "Sold out" | "Left";
 
 export type Departure = {
   train: string;
   number: string;
   time: string;
-  platform: string;
+  to: string;
+  seats: string;
   status: DepartureStatus;
 };
 
 export const departures: Departure[] = [
-  { train: "Padma Express", number: "751", time: "06:10", platform: "03", status: "On time" },
-  { train: "Subarna Express", number: "701", time: "08:45", platform: "05", status: "On time" },
-  { train: "Paribagh Express", number: "703", time: "11:20", platform: "02", status: "Delayed" },
-  { train: "Rajdhani Express", number: "741", time: "16:05", platform: "04", status: "On time" },
-  { train: "Kasiabari Express", number: "745", time: "21:30", platform: "01", status: "Boarding" },
+  { train: "Parjatak Express", number: "", time: "06:15", to: "Cox's Bazar", seats: "212 seats", status: "On time" },
+  { train: "Parabat Express", number: "", time: "06:40", to: "Sylhet", seats: "88 seats", status: "On time" },
+  { train: "Sonar Bangla Express", number: "", time: "07:00", to: "Chattogram", seats: "9 left", status: "Delayed" },
+  { train: "Silk City Express", number: "", time: "14:45", to: "Rajshahi", seats: "140 seats", status: "On time" },
+  { train: "Subarna Express", number: "", time: "16:30", to: "Chattogram", seats: "Sold out", status: "Sold out" },
+  { train: "Cox's Bazar Express", number: "", time: "22:30", to: "Cox's Bazar", seats: "42 seats", status: "On time" },
 ];
 
+export const stationTabs = ["All", "Chattogram", "Cox's Bazar", "Sylhet", "Rajshahi"];
+
 export const stationStats = [
-  { value: "12", label: "Platforms" },
-  { value: "300+", label: "Daily trains" },
-  { value: "2.5L+", label: "Daily passengers" },
+  { value: "6", label: "Trains today" },
+  { value: "212", label: "Seats available" },
+  { value: "Updated 2 min ago", label: "Last refreshed" },
+];
+
+export const beforeYouBoard = [
+  {
+    title: "Arrive 30 minutes early",
+    description: "Leave time for traffic and the entrance check.",
+  },
+  {
+    title: "Bring ID for every passenger",
+    description: "Names on the ticket are matched to an NID, passport or birth certificate.",
+  },
+  {
+    title: "Find your coach",
+    description: "Your ticket shows the coach letter (KA, KHA, GA) and seat. Coach plates are on each carriage.",
+  },
+  {
+    title: "Boarding at the Airport?",
+    description: "Many trains also stop at Dhaka Airport (Biman Bandar). Your ticket names your boarding station.",
+  },
 ];
 
 export const paymentMethods = [
-  { name: "bKash", logo: "/bKash_logo.png", description: "Pay from your bKash wallet" },
-  { name: "Nagad", logo: "/Nagad_logo.png", description: "Fast, familiar mobile money" },
-  { name: "Rocket", logo: "/Rocket_logo.png", description: "Instant bank transfer" },
-];
+  {
+    category: "Mobile banking",
+    description: "Pay from your wallet",
+    logos: ["bKash", "Nagad", "Rocket"],
+  },
+  {
+    category: "Cards",
+    description: "Visa, Mastercard, Amex",
+    logos: ["VISA", "Mastercard", "Amex"],
+  },
+  {
+    category: "Net banking",
+    description: "from most Bangladeshi banks, on the same secure page.",
+    logos: [],
+  },
+] as const;
+
+export const paymentLogos = {
+  bKash: "/bKash_logo.png",
+  Nagad: "/Nagad_logo.png",
+  Rocket: "/Rocket_logo.png",
+  VISA: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Visa_Inc._logo.svg/120px-Visa_Inc._logo.svg.png",
+  Mastercard:
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Mastercard-logo.svg/120px-Mastercard-logo.svg.png",
+  Amex: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/American_Express_logo_2018.svg/120px-American_Express_logo_2018.svg.png",
+};
 
 export const faqs = [
   {
-    question: "How early can I book a train ticket?",
+    question: "Is my seat guaranteed once I pay?",
     answer:
-      "You can book most Bangladesh Railway journeys up to 30 days in advance. Popular routes open early, so booking ahead gives you the best choice of seats.",
+      "Yes. Seats are held for you the moment you continue to payment, and we never sell more seats than a class has. If payment fails or you cancel, the seats are released for others.",
+    open: true,
   },
   {
-    question: "Can I cancel or change my ticket?",
+    question: "What is a PNR?",
     answer:
-      "Yes. Open your booking and follow the cancel or change option. Refunds follow Bangladesh Railway rules and are sent back to your original payment method.",
+      "A PNR (Passenger Name Record) is your booking reference. It appears on your e-ticket and is sent by SMS and email.",
+    open: false,
   },
   {
-    question: "Which payment methods do you accept?",
+    question: "Which payment methods are supported?",
     answer:
       "You can pay with bKash, Nagad, Rocket, or a debit and credit card. Your ticket is confirmed as soon as the payment succeeds.",
+    open: false,
   },
   {
-    question: "Do I need to collect a physical ticket?",
+    question: "How many seats can I book at once?",
     answer:
-      "No. Your e-ticket has a QR code you can show at the station gate. You can also save it offline on your phone.",
+      "You can book up to 4 passengers per booking. Each passenger needs a valid ID for travel.",
+    open: false,
   },
   {
-    question: "How do I check live departure times?",
+    question: "Can I pick my coach and seat number?",
     answer:
-      "The live departures board on this page shows the latest platform and status updates for Kamalapur station.",
+      "Yes. During booking you can choose your coach and seat from the live seat map.",
+    open: false,
+  },
+  {
+    question: "How can I get real-time help?",
+    answer:
+      "Chat with RailBondhu AI or email support@railbondhu.com. Help centre is open 24/7.",
+    open: false,
   },
 ];
 
 export const footerColumns = [
   {
+    title: "Travel",
+    links: ["Search trains", "My bookings", "Create an account"],
+  },
+  {
+    title: "Popular routes",
+    links: ["Dhaka → Chattogram", "Dhaka → Cox's Bazar", "Dhaka → Sylhet", "Dhaka → Rajshahi"],
+  },
+  {
+    title: "Help",
+    links: ["How it works", "FAQ", "Refund policy"],
+  },
+  {
     title: "Company",
-    links: ["About us", "Our story", "Careers", "Newsroom"],
+    links: ["Privacy policy", "Terms of service"],
   },
   {
     title: "Support",
-    links: ["Help centre", "Contact us", "Cancellations", "Refunds"],
+    links: ["RailBondhu AI · 24/7", "Help centre", "support@railbondhu.com"],
   },
-  {
-    title: "Explore",
-    links: ["Train routes", "Timetable", "Stations", "Travel guides"],
-  },
-  {
-    title: "Legal",
-    links: ["Privacy policy", "Terms of use", "Cookie policy"],
-  },
-];
+] as const;
+
+export const footerSocials = ["Facebook", "Instagram", "YouTube"];

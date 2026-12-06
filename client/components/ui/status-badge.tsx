@@ -5,6 +5,8 @@ const styles: Record<DepartureStatus, string> = {
   "On time": "bg-emerald-50 text-emerald-700",
   Delayed: "bg-amber-50 text-amber-700",
   Boarding: "bg-sky-50 text-sky-700",
+  "Sold out": "bg-slate-100 text-slate-500",
+  Left: "bg-slate-100 text-slate-500",
 };
 
 export function StatusBadge({ status }: { status: DepartureStatus }) {

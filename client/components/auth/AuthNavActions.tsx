@@ -45,7 +45,7 @@ export function AuthNavActions({ onNavigate }: { onNavigate?: () => void }) {
         <Link
           href="/signup"
           onClick={onNavigate}
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-900 shadow-sm transition-colors hover:border-slate-400 hover:bg-slate-50"
+          className="rounded-full border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-slate-900 shadow-sm transition-colors hover:border-slate-400 hover:bg-slate-50"
         >
           Sign up
         </Link>
