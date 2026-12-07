@@ -1,29 +1,20 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
   CalendarDays,
   Check,
   ChevronDown,
+  ChevronRight,
   MapPin,
   Search,
   TrainFront,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-const stations = [
-  "Dhaka (Kamalapur)",
-  "Chattogram",
-  "Sylhet",
-  "Rajshahi",
-  "Khulna",
-  "Rangpur",
-  "Bogura",
-  "Maizdi Court",
-  "Comilla",
-];
+import { api } from "@/lib/api";
 
 const classes = [
   "Any class",
@@ -35,12 +26,12 @@ const classes = [
   "Chair Car",
 ];
 
-const passengerOptions = ["1 adult", "2 adults", "3 adults", "4 adults"];
+const passengerOptions = ["1 passenger", "2 passengers", "3 passengers", "4 passengers"];
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1.5 block text-xs font-medium text-slate-500">{label}</span>
+      <span className="mb-1.5 block text-xs font-medium text-slate-500 uppercase tracking-wider">{label}</span>
       {children}
     </label>
   );
@@ -102,21 +93,69 @@ function DateControl({
 
 export function TicketSearch() {
   const [tripType, setTripType] = useState<"one-way" | "round-trip">("one-way");
-  const [from, setFrom] = useState(stations[0]);
-  const [to, setTo] = useState(stations[1]);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [date, setDate] = useState("");
   const [returnDate, setReturnDate] = useState("");
   const [trainClass, setTrainClass] = useState(classes[0]);
   const [passengers, setPassengers] = useState(passengerOptions[0]);
+  const [stations, setStations] = useState<string[]>([
+    "Dhaka (Kamalapur)",
+    "Chattogram",
+    "Sylhet",
+    "Rajshahi",
+    "Khulna",
+    "Bogura",
+    "Comilla",
+  ]);
+  const [stationsLoading, setStationsLoading] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadStations = async () => {
+      setStationsLoading(true);
+      try {
+        const data = await api.stations.list();
+        if (cancelled) return;
+        const names = (data.stations || data || []).map((s: any) => s.name);
+        if (names.length > 0) {
+          setStations(names);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        console.warn("Failed to load stations from API:", err);
+      } finally {
+        if (cancelled) return;
+        setStationsLoading(false);
+      }
+    };
+
+    loadStations();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const defaultFrom = stations[0] ?? "Dhaka (Kamalapur)";
+  const defaultTo = stations[1] ?? "Chattogram";
 
   function swapStations() {
     setFrom(to);
     setTo(from);
   }
 
-  // Connect to the booking API once its endpoint is available.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const params = new URLSearchParams({
+      origin: from || defaultFrom,
+      destination: to || defaultTo,
+      date: date || new Date().toISOString().split("T")[0],
+      class: trainClass,
+    });
+    router.push(`/searchTrain?${params.toString()}`);
   }
 
   return (
@@ -125,42 +164,49 @@ export function TicketSearch() {
       id="search"
       role="search"
       aria-label="Search train tickets"
-      className="scroll-mt-24 rounded-xl border border-white/40 bg-white p-4 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.55)] sm:p-5"
+      className="rounded-2xl border border-white/40 bg-white/90 backdrop-blur-md p-4 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.45)] sm:p-5"
     >
-      <div className="mb-4 flex items-center gap-5 border-b border-slate-100">
-        {(
-          [
-            ["one-way", "One way"],
-            ["round-trip", "Round trip"],
-          ] as const
-        ).map(([value, label]) => (
+      <div className="flex items-center justify-between mb-5">
+        <div className="flex gap-3 border-b-2 border-transparent pb-2">
           <button
-            key={value}
             type="button"
-            onClick={() => setTripType(value)}
-            aria-pressed={tripType === value}
+            onClick={() => setTripType("one-way")}
+            aria-pressed={tripType === "one-way"}
             className={cn(
-              "relative pb-3 text-sm font-semibold transition-colors",
-              tripType === value
-                ? "text-rail"
-                : "text-slate-400 hover:text-slate-700"
+              "text-sm font-semibold transition-colors pb-2",
+              tripType === "one-way"
+                ? "text-rail border-b-2 border-rail"
+                : "text-slate-500 hover:text-slate-700"
             )}
           >
-            {label}
-            {tripType === value && (
-              <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-rail" />
-            )}
+            Book a seat
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={() => setTripType("round-trip")}
+            aria-pressed={tripType === "round-trip"}
+            className={cn(
+              "text-sm font-semibold transition-colors pb-2",
+              tripType === "round-trip"
+                ? "text-rail border-b-2 border-rail"
+                : "text-slate-500 hover:text-slate-700"
+            )}
+          >
+            Find my booking
+          </button>
+        </div>
+        <p className="text-xs text-slate-400">
+          One-way · up to 4 passengers per booking
+        </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:items-end">
-        <div className="relative grid gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:flex-[2.4] lg:items-end">
+      <div className="grid gap-4 sm:grid-cols-12 lg:flex lg:items-end lg:gap-4">
+        <div className="sm:col-span-4 lg:flex-2.4">
           <Field label="From">
             <span className="flex h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 transition focus-within:border-rail focus-within:ring-2 focus-within:ring-rail/10">
               <MapPin className="size-4 shrink-0 text-slate-400" />
               <select
-                value={from}
+                value={from || defaultFrom}
                 onChange={(event) => setFrom(event.target.value)}
                 aria-label="Departure station"
                 className="w-full appearance-none bg-transparent pr-8 text-sm font-medium text-slate-800 outline-none lg:pr-0"
@@ -173,21 +219,18 @@ export function TicketSearch() {
               </select>
             </span>
           </Field>
-
           <button
             type="button"
-            onClick={swapStations}
             aria-label="Swap departure and arrival stations"
-            className="absolute right-3 top-8 z-10 grid size-9 place-items-center rounded-full border border-slate-200 bg-white text-rail shadow-sm transition hover:border-rail hover:bg-rail hover:text-white lg:static lg:right-auto lg:top-auto lg:mx-auto"
+            className="mx-auto grid size-8 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-rail hover:bg-rail hover:text-white"
           >
             <ArrowLeftRight className="size-4" />
           </button>
-
           <Field label="To">
             <span className="flex h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 transition focus-within:border-rail focus-within:ring-2 focus-within:ring-rail/10">
               <MapPin className="size-4 shrink-0 text-slate-400" />
               <select
-                value={to}
+                value={to || defaultTo}
                 onChange={(event) => setTo(event.target.value)}
                 aria-label="Arrival station"
                 className="w-full appearance-none bg-transparent text-sm font-medium text-slate-800 outline-none"
@@ -202,45 +245,42 @@ export function TicketSearch() {
           </Field>
         </div>
 
-        <div className="lg:flex-1">
-          <DateControl label="Journey date" value={date} onChange={setDate} />
-        </div>
-
-        {tripType === "round-trip" && (
-          <div className="lg:flex-1">
-            <DateControl label="Return date" value={returnDate} onChange={setReturnDate} />
-          </div>
-        )}
-
-        <div className="lg:flex-1">
-          <Field label="Class">
-            <SelectControl
-              value={trainClass}
-              onChange={setTrainClass}
-              options={classes}
-              icon={<TrainFront className="size-4" />}
+        <div className="sm:col-span-3 lg:flex-1">
+          <Field label="Journey date">
+            <CalendarDays className="mx-auto size-5 text-slate-400" />
+            <span className="text-[11px] text-slate-500">Wednesday</span>
+            <input
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             />
           </Field>
         </div>
 
-        <div className="lg:flex-1">
+        <div className="sm:col-span-2 lg:flex-1">
           <Field label="Passengers">
-            <SelectControl
-              value={passengers}
-              onChange={setPassengers}
-              options={passengerOptions}
-              icon={<Users className="size-4" />}
-            />
+            <Users className="mx-auto size-5 text-slate-400" />
+            <span className="text-[11px] text-slate-500">Up to 4</span>
           </Field>
         </div>
 
-        <button
-          type="submit"
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-rail px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-rail-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rail lg:w-auto"
-        >
-          <Search className="size-4" />
-          Search trains
-        </button>
+        <div className="sm:col-span-3 lg:flex-1">
+          <Field label="Class">
+            <ChevronRight className="mx-auto size-5 text-slate-400" />
+            <span className="text-[11px] text-slate-500">Shovan Chair to AC Berth</span>
+          </Field>
+        </div>
+
+        <div className="sm:col-span-12 lg:flex-1 lg:max-w-[200px]">
+          <button
+            type="submit"
+            className="w-full flex items-center justify-center gap-2 rounded-lg bg-rail px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-rail-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rail lg:w-auto"
+          >
+            <Search className="size-4" />
+            Search trains
+          </button>
+        </div>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500">

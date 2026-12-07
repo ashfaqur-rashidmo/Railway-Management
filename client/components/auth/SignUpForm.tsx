@@ -31,6 +31,11 @@ export function SignUpForm() {
       return;
     }
 
+    if (password !== confirmPassword) {
+      setError("Password and confirm password do not match.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {

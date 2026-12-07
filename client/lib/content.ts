@@ -1,8 +1,8 @@
 export const navLinks = [
-  { label: "Search trains", href: "/#search" },
-  { label: "Popular routes", href: "/#destinations" },
-  { label: "How it works", href: "/#features" },
-  { label: "Help", href: "/#help" },
+  { label: "Search trains", href: "/searchTrain" },
+  { label: "Popular routes", href: "/destinations" },
+  { label: "How it works", href: "/features" },
+  { label: "Help", href: "/help" },
 ];
 
 export const features = [

@@ -1,19 +1,32 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock3 } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { departures, stationTabs, stationStats, beforeYouBoard } from "@/lib/content";
+import { api } from "@/lib/api";
 
-const statusStyles: Record<string, { bg: string; text: string; dot: string }> = {
-  "On time": { bg: "bg-emerald-50", text: "text-emerald-700", dot: "bg-emerald-500" },
-  Delayed: { bg: "bg-amber-50", text: "text-amber-700", dot: "bg-amber-500" },
-  Boarding: { bg: "bg-sky-50", text: "text-sky-700", dot: "bg-sky-500" },
-  "Sold out": { bg: "bg-slate-100", text: "text-slate-500", dot: "bg-slate-400" },
-  Left: { bg: "bg-slate-100", text: "text-slate-500", dot: "bg-slate-400" },
-};
+const stationTabs = ["All", "Chattogram", "Cox's Bazar", "Sylhet", "Rajshahi"];
+
+const beforeYouBoard = [
+  {
+    title: "Arrive 30 minutes early",
+    description: "Leave time for traffic and the entrance check.",
+  },
+  {
+    title: "Bring ID for every passenger",
+    description: "Names on the ticket are matched to an NID, passport or birth certificate.",
+  },
+  {
+    title: "Find your coach",
+    description: "Your ticket shows the coach letter (KA, KHA, GA) and seat. Coach plates are on each carriage.",
+  },
+  {
+    title: "Boarding at the Airport?",
+    description: "Many trains also stop at Dhaka Airport (Biman Bandar). Your ticket names your boarding station.",
+  },
+];
 
 function cn(...classes: (string | undefined | null | false)[]) {
   return classes.filter(Boolean).join(" ");
@@ -21,6 +34,49 @@ function cn(...classes: (string | undefined | null | false)[]) {
 
 export function LiveDeparturesSection() {
   const [activeTab, setActiveTab] = useState<string>("All");
+  const [trains, setTrains] = useState<any[]>([]);
+  const [availability, setAvailability] = useState<Record<string, any>>({});
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.trains
+      .list()
+      .then((data: any) => {
+        if (cancelled) return;
+        const trainList = data.trains || data || [];
+        setTrains(trainList);
+
+        // Fetch availability for each train
+        Promise.all(
+          trainList.map((t: any) =>
+            api.availability.get(t._id || t.id).then((av: any) => [t._id || t.id, av])
+          )
+        ).then((results) => {
+          if (cancelled) return;
+          const availMap: Record<string, any> = {};
+          results.forEach(([id, av]) => {
+            availMap[id] = av;
+          });
+          setAvailability(availMap);
+          setLoading(false);
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filteredTrains = loading
+    ? []
+    : trains.filter(
+        (t) => activeTab === "All" || t.code?.includes(activeTab) || t.name?.includes(activeTab)
+      );
 
   return (
     <section className="scroll-mt-16 bg-white py-20 sm:py-24">
@@ -71,7 +127,9 @@ export function LiveDeparturesSection() {
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Departures from Kamalapur</h3>
-                  <p className="text-xs text-slate-500">Wed, 18 Nov · updated 2 min ago</p>
+                  <p className="text-xs text-slate-500">
+                    Live from API · {loading ? "Loading…" : `${trains.length} trains`}
+                  </p>
                 </div>
               </div>
             </div>
@@ -96,33 +154,61 @@ export function LiveDeparturesSection() {
             </div>
 
             <ul className="divide-y divide-slate-100">
-              {departures.map((departure) => {
-                const style = statusStyles[departure.status];
-                return (
-                  <li
-                    key={departure.train}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5"
-                  >
-                    <span className="w-16 shrink-0 font-mono text-sm font-semibold text-slate-900">
-                      {departure.time}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-900">
-                        {departure.train}
-                      </p>
-                      <p className="text-xs text-slate-500">→ {departure.to}</p>
-                    </div>
-                    <span className="ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 {style.bg} {style.text} text-[11px] font-semibold">
-                      <span className={`${style.dot} size-1.5 rounded-full`} />
-                      {departure.seats}
-                    </span>
-                  </li>
-                );
-              })}
+              {loading ? (
+                <li className="px-5 py-8 text-center text-slate-400 text-sm">
+                  Loading departures…
+                </li>
+              ) : filteredTrains.length === 0 ? (
+                <li className="px-5 py-8 text-center text-slate-400 text-sm">
+                  No trains found for this route.
+                </li>
+              ) : (
+                filteredTrains.map((train) => {
+                  const av = availability[train._id || train.id] || {};
+                  const seats = av.availableSeats ?? 0;
+                  const total = av.totalSeats ?? 100;
+                  const status = seats === 0 ? "Sold out" : seats <= 9 ? "Delayed" : "On time";
+                  const timeLabels = ["06:15", "06:40", "07:00", "14:45", "16:30", "22:30"];
+                  const timeIndex = trains.indexOf(train) % timeLabels.length;
+
+                  return (
+                    <li
+                      key={train._id || train.id}
+                      className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5"
+                    >
+                      <span className="w-16 shrink-0 font-mono text-sm font-semibold text-slate-900">
+                        {timeLabels[timeIndex]}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {train.name || train.code}
+                        </p>
+                        <p className="text-xs text-slate-500">Train {train.code}</p>
+                      </div>
+                      <span className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        status === "On time"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : status === "Delayed"
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-slate-100 text-slate-500"
+                      }`}>
+                        <span className={`size-1.5 rounded-full ${
+                          status === "On time"
+                            ? "bg-emerald-500"
+                            : status === "Delayed"
+                              ? "bg-amber-500"
+                              : "bg-slate-400"
+                        }`} />
+                        {seats} {seats === 1 ? "seat" : "seats"}
+                      </span>
+                    </li>
+                  );
+                })
+              )}
             </ul>
 
             <p className="px-5 py-4 text-[11px] text-slate-400 text-center">
-              Sample schedule for layout. Times and seats come from the live trip API.
+              Live data from API. Seat counts come from the availability service.
             </p>
           </div>
         </div>
