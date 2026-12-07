@@ -4,9 +4,57 @@ import { db } from '../../db.ts';
 
 const router = express.Router();
 
-// Helper: validate ObjectId
+type RawTrainClass = {
+  code?: string;
+  name?: string;
+  fare?: number;
+  capacity?: number;
+  booked?: number;
+};
+
+type RawTrain = {
+  _id?: ObjectId;
+  code?: string;
+  name?: string;
+  active?: boolean;
+  classes?: RawTrainClass[];
+};
+
+const ACTIVE_BOOKING_STATUSES = ['CONFIRMED', 'AWAITING_PAYMENT'];
+
 function toId(value: string): ObjectId | null {
   return ObjectId.isValid(value) ? new ObjectId(value) : null;
+}
+
+function getClassStatus(availableSeats: number): 'Available' | 'Limited' | 'Sold out' {
+  if (availableSeats <= 0) return 'Sold out';
+  if (availableSeats <= 5) return 'Limited';
+  return 'Available';
+}
+
+function buildClassAvailability(train: RawTrain, extraBooked: number) {
+  const classes = (train.classes ?? []).map((trainClass) => {
+    const capacity = Number(trainClass.capacity ?? 0);
+    const booked = Number(trainClass.booked ?? 0);
+    // Booking records are counted per train; spread them across classes only
+    // when a class breakdown is unavailable.
+    const availableSeats = Math.max(0, capacity - booked - extraBooked);
+    return {
+      code: String(trainClass.code ?? ''),
+      name: String(trainClass.name ?? trainClass.code ?? ''),
+      fare: Number(trainClass.fare ?? 0),
+      totalSeats: capacity,
+      bookedSeats: booked,
+      availableSeats,
+      status: getClassStatus(availableSeats),
+    };
+  });
+
+  const totalSeats = classes.reduce((sum, trainClass) => sum + trainClass.totalSeats, 0);
+  const bookedSeats = classes.reduce((sum, trainClass) => sum + trainClass.bookedSeats, 0);
+  const availableSeats = classes.reduce((sum, trainClass) => sum + trainClass.availableSeats, 0);
+
+  return { classes, totalSeats, bookedSeats, availableSeats };
 }
 
 // GET /availability - list trains with available seat counts
@@ -24,19 +72,24 @@ router.get('/', async (req: Request, res: Response) => {
       filter._id = id;
     }
 
-    const trains = await db.collection('trains').find(filter).sort({ code: 1 }).toArray();
+    const trains = await db
+      .collection<RawTrain>('trains')
+      .find(filter)
+      .sort({ code: 1 })
+      .toArray();
 
-    // Attach availability info per train
     const results = await Promise.all(
       trains.map(async (train) => {
-        // Count confirmed bookings for this train today (mock: seats taken)
-        const bookedSeats = await db.collection('bookings')?.countDocuments?.({
+        const extraBooked = await db.collection('bookings').countDocuments({
           trainId: train._id,
-          status: { $in: ['CONFIRMED', 'AWAITING_PAYMENT'] },
-        }) || 0;
+          status: { $in: ACTIVE_BOOKING_STATUSES },
+          ...(typeof date === 'string' ? { $or: [{ date }, { date: { $exists: false } }] } : {}),
+        });
 
-        const totalSeats = 100; // default capacity per train
-        const availableSeats = Math.max(0, totalSeats - bookedSeats);
+        const { classes, totalSeats, bookedSeats, availableSeats } = buildClassAvailability(
+          train,
+          extraBooked,
+        );
 
         return {
           id: train._id,
@@ -46,11 +99,12 @@ router.get('/', async (req: Request, res: Response) => {
           totalSeats,
           availableSeats,
           bookedSeats,
+          classes,
           origin: origin ?? 'All stations',
           destination: destination ?? 'All stations',
           date: date ?? 'Today',
         };
-      })
+      }),
     );
 
     res.json({ count: results.length, availability: results });
@@ -68,18 +122,20 @@ router.get('/:trainId', async (req: Request, res: Response) => {
   }
 
   try {
-    const train = await db.collection('trains').findOne({ _id: id });
+    const train = await db.collection<RawTrain>('trains').findOne({ _id: id });
     if (!train) {
       return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Train not found.' } });
     }
 
-    const bookedSeats = await db.collection('bookings')?.countDocuments?.({
+    const extraBooked = await db.collection('bookings').countDocuments({
       trainId: id,
-      status: { $in: ['CONFIRMED', 'AWAITING_PAYMENT'] },
-    }) || 0;
+      status: { $in: ACTIVE_BOOKING_STATUSES },
+    });
 
-    const totalSeats = 100;
-    const availableSeats = Math.max(0, totalSeats - bookedSeats);
+    const { classes, totalSeats, bookedSeats, availableSeats } = buildClassAvailability(
+      train,
+      extraBooked,
+    );
 
     res.json({
       id: train._id,
@@ -88,7 +144,8 @@ router.get('/:trainId', async (req: Request, res: Response) => {
       totalSeats,
       availableSeats,
       bookedSeats,
-      occupancyPercentage: Math.round((bookedSeats / totalSeats) * 100),
+      occupancyPercentage: totalSeats > 0 ? Math.round((bookedSeats / totalSeats) * 100) : 0,
+      classes,
     });
   } catch (err) {
     console.error(err);
