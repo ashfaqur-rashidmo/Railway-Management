@@ -30,15 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-/**
- * Passenger journey search: pick a "from" station and a "to"
- * destination, then a journey date.
- *
- * TODO: Connect to GET /api/journeys?origin=&destination=&date=
- * (docs/api-design.md §2.2) when the database layer is implemented.
- * For now submitting only summarises the chosen route locally —
- * no API or database call is made and no trains are faked.
- */
+
 
 const STATIONS = [
   { code: "DHK", label: "Dhaka — Kamalapur" },

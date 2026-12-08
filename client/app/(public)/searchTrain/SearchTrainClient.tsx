@@ -2,38 +2,17 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  CalendarDays,
-  CheckCircle2,
-  Ticket,
-  TrainFront,
-  X,
-} from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, TrainFront } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { SearchBar } from "@/components/search/SearchBar";
 import { SearchResults } from "@/components/search/SearchResults";
 import { DateStrip } from "@/components/search/DateStrip";
 import { FiltersSidebar } from "@/components/search/FiltersSidebar";
 import { useTrainSearch } from "@/hooks/useTrainSearch";
+import { formatJourneyDate } from "@/lib/format";
 import { getClassLabel } from "@/lib/train-classes";
-import type {
-  SearchParams,
-  SearchTab,
-  TrainClassAvailability,
-  TrainResult,
-} from "@/lib/train-search-types";
-
-function formatJourneyDate(value: string): string {
-  const date = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
+import { parsePassengerCount } from "@/lib/trip-details";
+import type { SearchParams, SearchTab } from "@/lib/train-search-types";
 
 const popularRoutes = [
   { from: "Dhaka (Kamalapur)", to: "Cox's Bazar" },
@@ -62,7 +41,6 @@ export function SearchTrainClient() {
   const [additionalOnly, setAdditionalOnly] = useState(false);
   const [activeTab, setActiveTab] = useState<SearchTab>("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const filteredResults = useMemo(() => {
     let list = [...results];
@@ -135,23 +113,6 @@ export function SearchTrainClient() {
     setAdditionalOnly(false);
     setActiveTab("all");
   }, []);
-
-  const handleBook = useCallback(
-    (train: TrainResult, trainClass: TrainClassAvailability) => {
-      if (typeof window !== "undefined") {
-        sessionStorage.setItem(
-          "selectedTrain",
-          JSON.stringify({ ...train, selectedClass: trainClass }),
-        );
-      }
-      setNotice(
-        `${train.trainName} · ${trainClass.name} · ৳${trainClass.fare.toLocaleString(
-          "en-US",
-        )} · ${train.departureTime} → ${train.arrivalTime}`,
-      );
-    },
-    [],
-  );
 
   const handlePopularRoute = useCallback(
     (from: string, to: string) => {
@@ -349,40 +310,13 @@ export function SearchTrainClient() {
               hasSearched={hasSearched}
               activeTab={activeTab}
               onTabChange={setActiveTab}
-              onBook={handleBook}
+              passengers={parsePassengerCount(search.passengers)}
               onSearchAgain={refresh}
               onOpenFilters={() => setFiltersOpen(true)}
             />
           </div>
         </div>
       </Container>
-
-      {notice && (
-        <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
-          <div className="flex items-start gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-rail/10 text-rail">
-              <Ticket className="size-4" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-slate-900">
-                Journey selected
-              </p>
-              <p className="mt-0.5 text-xs leading-5 text-slate-500">{notice}</p>
-              <p className="mt-1 text-[11px] text-slate-400">
-                Checkout is the next step of the booking flow.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              aria-label="Dismiss"
-              className="grid size-7 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

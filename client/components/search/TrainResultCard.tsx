@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AlertTriangle, ArrowRight, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type {
-  TrainClassAvailability,
-  TrainResult,
-} from "@/lib/train-search-types";
+import { formatBdt } from "@/lib/format";
+import { buildTripHref } from "@/lib/trip-details";
+import type { TrainResult } from "@/lib/train-search-types";
 
 const statusStyles: Record<
   TrainResult["status"],
@@ -25,22 +25,16 @@ const statusStyles: Record<
   },
 };
 
-function formatFare(fare: number): string {
-  return `৳${fare.toLocaleString("en-US")}`;
-}
-
 type TrainResultCardProps = {
   train: TrainResult;
-  onBook: (
-    train: TrainResult,
-    trainClass: TrainClassAvailability,
-  ) => void;
+  /** Travellers from the search, carried into the trip-details page. */
+  passengers?: number;
   className?: string;
 };
 
 export function TrainResultCard({
   train,
-  onBook,
+  passengers = 1,
   className,
 }: TrainResultCardProps) {
   const firstAvailable =
@@ -60,10 +54,9 @@ export function TrainResultCard({
       trainClass.availableSeats > 0 && trainClass.availableSeats <= 5,
   );
 
-  const handleBook = () => {
-    if (!selectedClass || selectedClass.availableSeats <= 0) return;
-    onBook(train, selectedClass);
-  };
+  const tripHref = selectedClass
+    ? buildTripHref(train, selectedClass.code, passengers)
+    : null;
 
   return (
     <article
@@ -76,7 +69,16 @@ export function TrainResultCard({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="font-heading text-base font-bold text-slate-900">
-            {train.trainName}
+            {tripHref && !isSoldOut ? (
+              <Link
+                href={tripHref}
+                className="rounded transition hover:text-rail focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rail"
+              >
+                {train.trainName}
+              </Link>
+            ) : (
+              train.trainName
+            )}
           </h3>
           <span className="font-mono text-[11px] font-medium text-slate-400">
             {train.trainNumber}
@@ -174,7 +176,7 @@ export function TrainResultCard({
                       soldOut ? "text-slate-400" : "text-slate-900",
                     )}
                   >
-                    {formatFare(trainClass.fare)}
+                    {formatBdt(trainClass.fare)}
                   </span>
                   <span
                     className={cn(
@@ -199,25 +201,22 @@ export function TrainResultCard({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={handleBook}
-          disabled={isSoldOut || !selectedClass}
-          className={cn(
-            "flex w-full shrink-0 items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition lg:w-36",
-            isSoldOut || !selectedClass
-              ? "cursor-not-allowed bg-slate-100 text-slate-400"
-              : "bg-rail text-white shadow-sm hover:bg-rail-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rail",
-          )}
-        >
-          {isSoldOut ? (
-            "Sold out"
-          ) : (
-            <>
-              Book now <ArrowRight className="size-4" />
-            </>
-          )}
-        </button>
+        {isSoldOut || !tripHref ? (
+          <span
+            aria-disabled="true"
+            className="flex w-full shrink-0 cursor-not-allowed items-center justify-center rounded-lg bg-slate-100 px-5 py-3 text-sm font-semibold text-slate-400 lg:w-36"
+          >
+            Sold out
+          </span>
+        ) : (
+          <Link
+            href={tripHref}
+            aria-label={`View trip details for ${train.trainName}, ${selectedClass?.name ?? ""}`}
+            className="flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-rail px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-rail-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rail lg:w-36"
+          >
+            Book now <ArrowRight className="size-4" />
+          </Link>
+        )}
       </div>
 
       {limitedClass && !isSoldOut && (

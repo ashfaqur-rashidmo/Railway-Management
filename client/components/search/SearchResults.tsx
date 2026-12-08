@@ -3,11 +3,7 @@
 import { AlertTriangle, Search, SlidersHorizontal, TrainFront } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TrainResultCard } from "@/components/search/TrainResultCard";
-import type {
-  SearchTab,
-  TrainClassAvailability,
-  TrainResult,
-} from "@/lib/train-search-types";
+import type { SearchTab, TrainResult } from "@/lib/train-search-types";
 
 const TABS: { id: SearchTab; label: string }[] = [
   { id: "all", label: "All trains" },
@@ -26,7 +22,8 @@ export type SearchResultsProps = {
   hasSearched: boolean;
   activeTab: SearchTab;
   onTabChange: (tab: SearchTab) => void;
-  onBook: (train: TrainResult, trainClass: TrainClassAvailability) => void;
+  /** Travellers from the search, carried into each trip-details link. */
+  passengers?: number;
   onSearchAgain: () => void;
   onOpenFilters: () => void;
   className?: string;
@@ -62,7 +59,7 @@ export function SearchResults({
   hasSearched,
   activeTab,
   onTabChange,
-  onBook,
+  passengers = 1,
   onSearchAgain,
   onOpenFilters,
   className,
@@ -187,7 +184,7 @@ export function SearchResults({
           <TrainResultCard
             key={`${train.id}-${train.date}`}
             train={train}
-            onBook={onBook}
+            passengers={passengers}
           />
         ))}
       </div>
