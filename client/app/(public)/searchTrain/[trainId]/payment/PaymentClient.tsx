@@ -156,15 +156,16 @@ export function PaymentClient({ trainId }: { trainId: string }) {
   const seatsHref = buildSeatsHref(trainId, query);
 
   // Pay now: ask the server to start an SSLCommerz session for this booking
-  // (GET /payment/init?bookingId=...) and go to the gateway URL it returns.
-  // The chosen method above is UI-only — SSLCommerz offers every method on
-  // its own page.
+  // (POST /payment/init { bookingId, paymentMethod }) and go to the gateway
+  // URL it returns. The server re-reads the booking (amount, passenger,
+  // contact) from the database; SSLCommerz still offers every method on
+  // its own page, the chosen one is stored with the booking.
   const handlePay = async () => {
     if (!bookingId || initiating || booking?.status !== "UNPAID") return;
     setInitiating(true);
     setPayError(null);
     try {
-      const result = await api.payment.init(bookingId);
+      const result = await api.payment.init(bookingId, paymentMethod);
       if (!result.success || !result.url) {
         throw new Error(result.message || "Payment could not be started.");
       }
@@ -259,6 +260,27 @@ export function PaymentClient({ trainId }: { trainId: string }) {
             Review and pay
           </h1>
         </header>
+
+        {searchParams.get("payment") === "failed" && (
+          <p
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            Your payment didn’t go through. Your booking is still saved —
+            please try paying again.
+          </p>
+        )}
+        {searchParams.get("payment") === "cancelled" && (
+          <p
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            Payment was cancelled. Your booking is still saved — complete
+            payment whenever you are ready.
+          </p>
+        )}
 
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0 space-y-5">

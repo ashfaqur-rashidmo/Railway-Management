@@ -9,7 +9,11 @@ import { bookingsRouter } from './modules/bookings/bookings.route.ts';
 
 const app: Express = express();
 
+app.use(express.urlencoded({ extended: true }));
+
 app.use(express.json());
+// SSLCommerz posts payment callbacks as form data, not JSON.
+app.use(express.urlencoded({ extended: true }));
 app.use(cors());
 
 app.use("/stations", stationsRouter);

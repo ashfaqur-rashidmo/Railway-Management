@@ -62,8 +62,11 @@ export const api = {
       request(`/bookings/${encodeURIComponent(bookingId)}`) as Promise<BookingRecord>,
   },
   payment: {
-    init: (bookingId: string) =>
-      request(`/payment/init?bookingId=${encodeURIComponent(bookingId)}`) as Promise<PaymentInitResponse>,
+    init: (bookingId: string, paymentMethod?: string) =>
+      request('/payment/init', {
+        method: 'POST',
+        body: JSON.stringify({ bookingId, ...(paymentMethod ? { paymentMethod } : {}) }),
+      }) as Promise<PaymentInitResponse>,
   },
 };
 
@@ -94,6 +97,12 @@ export type BookingRecord = {
   contact: { mobile: string; email: string };
   totalAmount: number;
   status: string;
+  pnr?: string;
+  paidAt?: string;
+  paidWith?: string;
+  paymentTranId?: string;
+  paymentMethod?: string;
+  createdAt?: string;
 };
 
 export type PaymentInitResponse = {

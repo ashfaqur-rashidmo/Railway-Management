@@ -4,7 +4,7 @@ import { db } from '../../db.ts';
 
 const router = express.Router();
 
-export const BOOKING_STATUSES = ['UNPAID'] as const;
+export const BOOKING_STATUSES = ['UNPAID', 'CONFIRMED'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 const MAX_PASSENGERS = 4;
@@ -38,6 +38,14 @@ type Booking = {
   userId: ObjectId | null;
   totalAmount: number;
   status: BookingStatus;
+  /** Set by the payment step once the gateway session starts. */
+  paymentTranId?: string;
+  /** Method the traveller picked on the payment page (bkash/nagad/card/netbanking). */
+  paymentMethod?: string;
+  /** Set once payment succeeds (shown on the ticket). */
+  pnr?: string;
+  paidAt?: Date;
+  paidWith?: string;
   createdAt: Date;
   updatedAt: Date;
 };
