@@ -5,17 +5,19 @@ import { searchRouter } from './modules/search/search.route.ts';
 import stationsRouter from './Stations/stations.ts';
 import trainsRouter from './Trains/trains.ts';
 import { paymentsRouter } from './payment/payments.ts';
+import { bookingsRouter } from './modules/bookings/bookings.route.ts';
 
 const app: Express = express();
 
 app.use(express.json());
-app.use(cors({ origin: 'http://localhost:3000' }));
+app.use(cors());
 
 app.use("/stations", stationsRouter);
 app.use("/trains", trainsRouter);
 app.use("/availability", availabiltyRouter);
 app.use("/search", searchRouter);
 app.use("/payment", paymentsRouter);
+app.use("/bookings", bookingsRouter);
 
 app.get('/', (req: Request, res: Response) => {
   res.send('Hello Rail Buddy!');

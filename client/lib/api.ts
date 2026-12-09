@@ -10,7 +10,8 @@ async function request(path: string, options: RequestInit = {}) {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err?.message || `Request failed: ${res.status}`);
+    const message = err?.error?.message || err?.message;
+    throw new Error(message || `Request failed: ${res.status}`);
   }
   return res.json();
 }
@@ -51,4 +52,39 @@ export const api = {
       return request(`/search${qs}`);
     },
   },
+  bookings: {
+    create: (body: CreateBookingPayload) =>
+      request('/bookings', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }) as Promise<CreateBookingResponse>,
+  },
+};
+
+export type CreateBookingPayload = {
+  trainId: string;
+  date: string;
+  origin?: string;
+  destination?: string;
+  departureTime?: string;
+  arrivalTime?: string;
+  classCode: string;
+  coachCode: string;
+  seats: string[];
+  passengers: {
+    seat: string;
+    fullName: string;
+    age: number;
+    gender: string;
+    nid?: string;
+  }[];
+  contact: { mobile: string; email: string };
+};
+
+export type CreateBookingResponse = {
+  _id: string;
+  bookingId: string;
+  status: string;
+  totalAmount: number;
+  [key: string]: unknown;
 };

@@ -1,0 +1,319 @@
+import express, { type Request, type Response } from 'express';
+import { ObjectId } from 'mongodb';
+import { db } from '../../db.ts';
+
+const router = express.Router();
+
+export const BOOKING_STATUSES = ['UNPAID'] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+const MAX_PASSENGERS = 4;
+const GENDERS = ['Female', 'Male', 'Other'] as const;
+
+type BookingPassenger = {
+  seat: string;
+  fullName: string;
+  age: number;
+  gender: (typeof GENDERS)[number];
+  nid: string;
+};
+
+type Booking = {
+  _id?: ObjectId;
+  trainId: ObjectId;
+  trainCode: string;
+  trainName: string;
+  date: string;
+  origin: string | null;
+  destination: string | null;
+  departureTime: string | null;
+  arrivalTime: string | null;
+  classCode: string;
+  className: string;
+  farePerSeat: number;
+  coachCode: string;
+  seats: string[];
+  passengers: BookingPassenger[];
+  contact: { mobile: string; email: string };
+  userId: ObjectId | null;
+  totalAmount: number;
+  status: BookingStatus;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type RawTrainClass = { code?: string; name?: string; fare?: number };
+type RawTrain = {
+  _id?: ObjectId;
+  code?: string;
+  name?: string;
+  active?: boolean;
+  classes?: RawTrainClass[];
+};
+
+const bookings = db.collection<Booking>('bookings');
+
+bookings
+  .createIndex({ trainId: 1, date: 1 })
+  .catch((err) => console.error('Could not create the bookings index:', err));
+bookings
+  .createIndex({ status: 1 })
+  .catch((err) => console.error('Could not create the bookings status index:', err));
+
+// Every error uses the same shape: { error: { code, message } }
+function fail(res: Response, status: number, code: string, message: string) {
+  return res.status(status).json({ error: { code, message } });
+}
+
+function toId(value: string): ObjectId | null {
+  return ObjectId.isValid(value) ? new ObjectId(value) : null;
+}
+
+function cleanString(value: unknown, maxLength: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+}
+
+function isValidDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+/** "01712-345 678" / "+8801712345678" -> "1712345678" (null when invalid). */
+function normalizeBdMobile(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  let digits = value.replace(/\D/g, '');
+  if (digits.startsWith('880')) digits = digits.slice(3);
+  if (digits.startsWith('0')) digits = digits.slice(1);
+  return /^1[3-9]\d{8}$/.test(digits) ? digits : null;
+}
+
+/** "cha-023" -> canonical "CHA-23" for the given coach, else null. */
+function normalizeSeat(value: unknown, coachCode: string): string | null {
+  if (typeof value !== 'string') return null;
+  const match = /^([A-Za-z]{2,10})-(\d{1,3})$/.exec(value.trim());
+  if (!match) return null;
+  if (match[1].toUpperCase() !== coachCode) return null;
+  return `${coachCode}-${Number(match[2])}`;
+}
+
+function normalizeGender(value: unknown): (typeof GENDERS)[number] | null {
+  if (typeof value !== 'string') return null;
+  const found = GENDERS.find(
+    (gender) => gender.toLowerCase() === value.trim().toLowerCase(),
+  );
+  return found ?? null;
+}
+
+function parsePassenger(
+  value: unknown,
+  index: number,
+  seats: string[],
+): BookingPassenger | string {
+  if (!value || typeof value !== 'object') {
+    return `passengers[${index}] must be an object.`;
+  }
+  const passenger = value as Record<string, unknown>;
+
+  const fullName = cleanString(passenger.fullName, 120).replace(/\s+/g, ' ');
+  const nameWords = fullName.split(' ').filter(Boolean);
+  if (nameWords.length < 2 || nameWords.some((word) => word.length < 2)) {
+    return `passengers[${index}].fullName must be the full name as on ID (first and last name).`;
+  }
+
+  const ageValue =
+    typeof passenger.age === 'number'
+      ? passenger.age
+      : /^\d+$/.test(String(passenger.age ?? '').trim())
+        ? Number(String(passenger.age).trim())
+        : NaN;
+  if (!Number.isInteger(ageValue) || ageValue < 1 || ageValue > 120) {
+    return `passengers[${index}].age must be a whole number between 1 and 120.`;
+  }
+
+  const gender = normalizeGender(passenger.gender);
+  if (!gender) {
+    return `passengers[${index}].gender must be Female, Male or Other.`;
+  }
+
+  const nid = cleanString(passenger.nid, 17);
+  if (nid && !/^\d+$/.test(nid)) {
+    return `passengers[${index}].nid must contain digits only.`;
+  }
+  if (nid && ![10, 13, 17].includes(nid.length)) {
+    return `passengers[${index}].nid must be 10, 13 or 17 digits.`;
+  }
+
+  let seat = seats[index];
+  if (passenger.seat !== undefined) {
+    const coachCode = seats[index].split('-')[0];
+    const normalized = normalizeSeat(passenger.seat, coachCode);
+    if (!normalized || !seats.includes(normalized)) {
+      return `passengers[${index}].seat must be one of the booked seats.`;
+    }
+    seat = normalized;
+  }
+
+  return { seat, fullName, age: ageValue, gender, nid };
+}
+
+// POST /bookings -> save a booking as UNPAID. Payment comes later; the
+// status only changes once payment succeeds (not part of this endpoint).
+router.post('/', async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+
+  const trainId = typeof body.trainId === 'string' ? toId(body.trainId) : null;
+  if (!trainId) return fail(res, 400, 'INVALID_ID', 'A valid trainId is required.');
+
+  const date = cleanString(body.date, 10);
+  if (!isValidDate(date)) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'date must be a valid YYYY-MM-DD date.');
+  }
+
+  const coachCode = cleanString(body.coachCode, 10).toUpperCase();
+  if (!/^[A-Z]{2,10}$/.test(coachCode)) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'coachCode is required (letters only).');
+  }
+
+  if (!Array.isArray(body.seats) || body.seats.length === 0) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'seats must be a non-empty list.');
+  }
+  if (body.seats.length > MAX_PASSENGERS) {
+    return fail(res, 400, 'VALIDATION_ERROR', `A booking can have at most ${MAX_PASSENGERS} seats.`);
+  }
+  const seats = body.seats.map((seat) => normalizeSeat(seat, coachCode));
+  if (seats.some((seat) => seat === null)) {
+    return fail(res, 400, 'VALIDATION_ERROR', `Each seat must look like ${coachCode}-23.`);
+  }
+  const cleanSeats = seats as string[];
+  if (new Set(cleanSeats).size !== cleanSeats.length) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'seats must not contain duplicates.');
+  }
+
+  if (!Array.isArray(body.passengers) || body.passengers.length !== cleanSeats.length) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'passengers must have exactly one traveller per seat.');
+  }
+  const passengers: BookingPassenger[] = [];
+  for (let i = 0; i < body.passengers.length; i += 1) {
+    const parsed = parsePassenger(body.passengers[i], i, cleanSeats);
+    if (typeof parsed === 'string') {
+      return fail(res, 400, 'VALIDATION_ERROR', parsed);
+    }
+    passengers.push(parsed);
+  }
+
+  const contact = (body.contact ?? {}) as Record<string, unknown>;
+  const mobile = normalizeBdMobile(contact.mobile);
+  if (!mobile) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'contact.mobile must be a valid Bangladeshi mobile number.');
+  }
+  const email = cleanString(contact.email, 254).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'contact.email must be a valid email address.');
+  }
+
+  let train: RawTrain | null;
+  try {
+    train = await db.collection<RawTrain>('trains').findOne({ _id: trainId });
+  } catch (err) {
+    console.error(err);
+    return fail(res, 500, 'INTERNAL_ERROR', 'Could not load the train.');
+  }
+  if (!train || train.active === false) {
+    return fail(res, 404, 'NOT_FOUND', 'Train not found.');
+  }
+
+  // Fare is taken from the train's own class when configured, so totals
+  // cannot be invented by the client. Trains without classes fall back to
+  // the fare sent by the client.
+  const classCodeInput = cleanString(body.classCode, 30).toUpperCase();
+  const trainClass = (train.classes ?? []).find(
+    (trainClass) => String(trainClass.code ?? '').toUpperCase() === classCodeInput,
+  );
+  let classCode = classCodeInput;
+  let className = cleanString(body.className, 60);
+  let farePerSeat =
+    typeof body.farePerSeat === 'number'
+      ? body.farePerSeat
+      : typeof body.fare === 'number'
+        ? body.fare
+        : NaN;
+
+  if ((train.classes ?? []).length > 0) {
+    if (!classCodeInput) {
+      return fail(res, 400, 'VALIDATION_ERROR', 'classCode is required.');
+    }
+    if (!trainClass) {
+      return fail(res, 400, 'VALIDATION_ERROR', 'classCode does not exist on this train.');
+    }
+    classCode = String(trainClass.code);
+    className = String(trainClass.name ?? trainClass.code);
+    farePerSeat = Number(trainClass.fare ?? 0);
+  }
+  if (!Number.isFinite(farePerSeat) || farePerSeat <= 0) {
+    return fail(res, 400, 'VALIDATION_ERROR', 'A positive farePerSeat is required for this train.');
+  }
+
+  const userId =
+    typeof body.userId === 'string' && ObjectId.isValid(body.userId)
+      ? new ObjectId(body.userId)
+      : null;
+
+  const now = new Date();
+  const booking: Booking = {
+    trainId,
+    trainCode: String(train.code ?? ''),
+    trainName: String(train.name ?? train.code ?? ''),
+    date,
+    origin: cleanString(body.origin, 120) || null,
+    destination: cleanString(body.destination, 120) || null,
+    departureTime: cleanString(body.departureTime, 10) || null,
+    arrivalTime: cleanString(body.arrivalTime, 10) || null,
+    classCode,
+    className,
+    farePerSeat,
+    coachCode,
+    seats: cleanSeats,
+    passengers,
+    contact: { mobile, email },
+    userId,
+    totalAmount: farePerSeat * cleanSeats.length,
+    status: 'UNPAID',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  try {
+    const result = await bookings.insertOne(booking);
+    return res.status(201).json({
+      _id: result.insertedId,
+      bookingId: result.insertedId.toString(),
+      ...booking,
+    });
+  } catch (err) {
+    console.error(err);
+    return fail(res, 500, 'INTERNAL_ERROR', 'Could not save the booking.');
+  }
+});
+
+// GET /bookings/:id -> one booking (used to verify / before payment).
+router.get('/:id', async (req: Request, res: Response) => {
+  const id = toId(String(req.params.id));
+  if (!id) return fail(res, 400, 'INVALID_ID', 'Invalid booking id.');
+
+  try {
+    const booking = await bookings.findOne({ _id: id });
+    if (!booking) return fail(res, 404, 'NOT_FOUND', 'Booking not found.');
+    return res.json(booking);
+  } catch (err) {
+    console.error(err);
+    return fail(res, 500, 'INTERNAL_ERROR', 'Could not load the booking.');
+  }
+});
+
+export const bookingsRouter = router;

@@ -234,3 +234,116 @@ export function buildCoaches(
 export function seatLabel(coachCode: string, seatNumber: number): string {
   return `${coachCode}-${seatNumber}`;
 }
+
+/** Everything picked on the seats step, handed to the passengers step. */
+export type TripSelection = {
+  trainId: string;
+  trainName: string;
+  trainNumber: string;
+  date: string;
+  origin: string;
+  destination: string;
+  departureTime: string;
+  arrivalTime: string;
+  classCode: string;
+  className: string;
+  fare: number;
+  coachCode: string;
+  /** Seat numbers in the coach, e.g. [23, 24]. */
+  seats: number[];
+  passengers: number;
+  total: number;
+  /** Epoch ms when the seat hold expires; null when no hold is running. */
+  holdExpiresAt: number | null;
+};
+
+export const TRIP_SELECTION_KEY = "tripSelection";
+
+export type TripQueryParams = {
+  origin?: string | null;
+  destination?: string | null;
+  date?: string | null;
+  class?: string | null;
+  passengers?: string | number | null;
+};
+
+function tripQuery(params: TripQueryParams): URLSearchParams {
+  const query = new URLSearchParams();
+  if (params.origin) query.set("origin", params.origin);
+  if (params.destination) query.set("destination", params.destination);
+  if (params.date) query.set("date", params.date);
+  if (params.class) query.set("class", params.class);
+  query.set("passengers", String(parsePassengerCount(params.passengers)));
+  return query;
+}
+
+/**
+ * Link from the seats step to the passengers step. The picked coach/seats
+ * and hold expiry travel in the URL so the next step works even without
+ * sessionStorage (and matches the server-rendered first paint).
+ */
+export function buildPassengersHref(
+  selection: TripSelection,
+): string {
+  const query = tripQuery({
+    origin: selection.origin,
+    destination: selection.destination,
+    date: selection.date,
+    class: selection.classCode,
+    passengers: selection.passengers,
+  });
+  query.set("coach", selection.coachCode);
+  query.set("seats", selection.seats.join(","));
+  if (selection.holdExpiresAt) {
+    query.set("hold", String(selection.holdExpiresAt));
+  }
+  return `/searchTrain/${encodeURIComponent(selection.trainId)}/passengers?${query.toString()}`;
+}
+
+/** Link back from the passengers step to the seats (trip-details) step. */
+export function buildSeatsHref(
+  trainId: string,
+  params: TripQueryParams & {
+    coach?: string | null;
+    seats?: string | null;
+    hold?: string | number | null;
+  },
+): string {
+  const query = tripQuery(params);
+  if (params.coach) query.set("coach", params.coach);
+  if (params.seats) query.set("seats", params.seats);
+  if (params.hold) query.set("hold", String(params.hold));
+  return `/searchTrain/${encodeURIComponent(trainId)}?${query.toString()}`;
+}
+
+/** "23,24" -> [23, 24]; invalid entries are dropped, capped at the booking limit. */
+export function parseSeatNumbers(value: string | null | undefined): number[] {
+  if (!value) return [];
+  return value
+    .split(",")
+    .map((part) => Number.parseInt(part.trim(), 10))
+    .filter((seat) => Number.isFinite(seat) && seat > 0)
+    .sort((a, b) => a - b)
+    .slice(0, MAX_PASSENGERS);
+}
+
+/** Reads the seats-step selection saved in sessionStorage, if still valid. */
+export function readTripSelection(trainId: string): TripSelection | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(TRIP_SELECTION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as TripSelection;
+    if (
+      parsed.trainId !== trainId ||
+      !Array.isArray(parsed.seats) ||
+      parsed.seats.length === 0 ||
+      !parsed.coachCode
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}

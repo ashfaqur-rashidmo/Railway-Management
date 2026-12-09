@@ -4,3 +4,7 @@ export { ClassPicker } from "./ClassPicker";
 export { CoachPicker } from "./CoachPicker";
 export { SeatMap } from "./SeatMap";
 export { BookingSummary } from "./BookingSummary";
+export { FormField, FieldInput } from "./FormField";
+export { PassengerForm } from "./PassengerForm";
+export { ContactForm } from "./ContactForm";
+export { TripSummary } from "./TripSummary";

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, ChevronLeft, Search } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import {
@@ -18,12 +18,15 @@ import { formatJourneyDate } from "@/lib/format";
 import {
   MAX_PASSENGERS,
   SEAT_HOLD_SECONDS,
+  TRIP_SELECTION_KEY,
   buildCoaches,
+  buildPassengersHref,
   buildResultsHref,
   clampPassengers,
   firstAvailableClassCode,
   parsePassengerCount,
-  seatLabel,
+  parseSeatNumbers,
+  type TripSelection,
 } from "@/lib/trip-details";
 
 function seatWord(count: number): string {
@@ -31,6 +34,7 @@ function seatWord(count: number): string {
 }
 
 export function TripDetailsClient({ trainId }: { trainId: string }) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const query = useMemo(
     () => ({
@@ -51,9 +55,13 @@ export function TripDetailsClient({ trainId }: { trainId: string }) {
   const [selectedClassCode, setSelectedClassCode] = useState("");
   const [selectedCoachCode, setSelectedCoachCode] = useState("");
   const [selectedSeats, setSelectedSeats] = useState<number[]>([]);
-  const [passengerCount, setPassengerCount] = useState(() =>
-    parsePassengerCount(query.passengers),
-  );
+  const [passengerCount, setPassengerCount] = useState(() => {
+    // Returning from the passengers step: the preset seats set the count.
+    const presetSeats = parseSeatNumbers(searchParams.get("seats"));
+    return presetSeats.length > 0
+      ? clampPassengers(presetSeats.length)
+      : parsePassengerCount(query.passengers);
+  });
   const [holdEndsAt, setHoldEndsAt] = useState<number | null>(null);
   const [holdSecondsRemaining, setHoldSecondsRemaining] = useState<
     number | null
@@ -69,9 +77,17 @@ export function TripDetailsClient({ trainId }: { trainId: string }) {
     if (initialisedFor.current === key) return;
     initialisedFor.current = key;
     setSelectedClassCode(firstAvailableClassCode(train, query.class));
-    setSelectedCoachCode("");
-    setSelectedSeats([]);
-    setHoldEndsAt(null);
+
+    // Returning from the passengers step preselects the earlier picks.
+    const presetSeats = parseSeatNumbers(searchParams.get("seats"));
+    const presetHold = Number(searchParams.get("hold"));
+    const presetHoldEndsAt =
+      Number.isFinite(presetHold) && presetHold > Date.now()
+        ? presetHold
+        : null;
+    setSelectedCoachCode(searchParams.get("coach") ?? "");
+    setSelectedSeats(presetSeats);
+    setHoldEndsAt(presetHoldEndsAt);
     setHoldSecondsRemaining(null);
     setSaved(false);
     // query.class is part of the URL this page was opened with.
@@ -255,7 +271,7 @@ export function TripDetailsClient({ trainId }: { trainId: string }) {
 
   const handleContinue = () => {
     if (!canContinue || !selectedClass || !selectedCoach) return;
-    const selection = {
+    const selection: TripSelection = {
       trainId: train.id,
       trainName: train.trainName,
       trainNumber: train.trainNumber,
@@ -268,15 +284,14 @@ export function TripDetailsClient({ trainId }: { trainId: string }) {
       className: selectedClass.name,
       fare: selectedClass.fare,
       coachCode: selectedCoach.code,
-      seats: selectedSeats.map((seat) =>
-        seatLabel(selectedCoach.code, seat),
-      ),
+      seats: selectedSeats,
       passengers: passengerCount,
       total: selectedClass.fare * selectedSeats.length,
+      holdExpiresAt: holdEndsAt,
     };
     try {
       window.sessionStorage.setItem(
-        "tripSelection",
+        TRIP_SELECTION_KEY,
         JSON.stringify(selection),
       );
       window.sessionStorage.setItem(
@@ -286,7 +301,7 @@ export function TripDetailsClient({ trainId }: { trainId: string }) {
     } catch {
       // Storage can be unavailable (private mode); the flow still continues.
     }
-    setSaved(true);
+    router.push(buildPassengersHref(selection));
   };
 
   return (
