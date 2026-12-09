@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
@@ -33,6 +33,7 @@ import {
 } from "@/lib/passengers";
 import {
   SEAT_HOLD_SECONDS,
+  buildPaymentHref,
   buildSeatsHref,
   parseSeatNumbers,
   readTripSelection,
@@ -41,6 +42,7 @@ import {
 } from "@/lib/trip-details";
 
 export function PassengersClient({ trainId }: { trainId: string }) {
+  const router = useRouter();
   const searchParams = useSearchParams();
 
   const query = useMemo(
@@ -94,8 +96,10 @@ export function PassengersClient({ trainId }: { trainId: string }) {
   const [holdExpired, setHoldExpired] = useState(false);
   const hydratedFor = useRef<string | null>(null);
 
-  // Hydrate once from sessionStorage: the seats-step selection (when the
-  // URL did not carry it) and any previously saved passenger draft.
+  // Hydrate once from sessionStorage: only the seats-step selection (when
+  // the URL did not carry it). Passenger/contact drafts and any previous
+  // bookingId are intentionally NOT restored — every visit starts with a
+  // fresh form, so an earlier traveller's mobile/booking never reappears.
   useEffect(() => {
     let cancelled = false;
     Promise.resolve().then(() => {
@@ -113,39 +117,7 @@ export function PassengersClient({ trainId }: { trainId: string }) {
         setHoldEndsAt((endsAt) => endsAt ?? selection.holdExpiresAt);
       }
 
-      try {
-        const rawDraft = window.sessionStorage.getItem(
-          PASSENGER_SELECTION_KEY,
-        );
-        if (rawDraft) {
-          const draft = JSON.parse(rawDraft) as PassengerSelection;
-          if (draft.trainId === trainId) {
-            setDrafts(
-              Object.fromEntries(
-                draft.passengers.map((passenger) => [
-                  passenger.seat,
-                  {
-                    seat: passenger.seat,
-                    fullName: passenger.fullName,
-                    age: String(passenger.age),
-                    gender: passenger.gender,
-                    nid: passenger.nid,
-                  } satisfies PassengerDraft,
-                ]),
-              ),
-            );
-            setContact(draft.contact);
-            if (draft.bookingId) {
-              setBookingId(draft.bookingId);
-              setSaved(true);
-            }
-          }
-        }
-      } catch {
-        // Storage unavailable; the form simply starts empty.
-      }
-
-      // No expiry carried over (e.g. a saved draft): start a fresh hold.
+      // No expiry carried over: start a fresh hold.
       setHoldEndsAt((endsAt) =>
         endsAt && endsAt > Date.now()
           ? endsAt
@@ -312,6 +284,16 @@ export function PassengersClient({ trainId }: { trainId: string }) {
       }
       setBookingId(newBookingId);
       setSaved(true);
+
+      // Booking saved (UNPAID) — go straight to the payment step.
+      router.push(
+        buildPaymentHref(trainId, newBookingId, {
+          ...query,
+          coach: coachCode,
+          seats: seatNumbers.join(","),
+          hold: holdEndsAt,
+        }),
+      );
     } catch (err) {
       setSubmitError(
         err instanceof Error

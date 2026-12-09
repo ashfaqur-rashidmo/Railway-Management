@@ -58,7 +58,48 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       }) as Promise<CreateBookingResponse>,
+    get: (bookingId: string) =>
+      request(`/bookings/${encodeURIComponent(bookingId)}`) as Promise<BookingRecord>,
   },
+  payment: {
+    init: (bookingId: string) =>
+      request(`/payment/init?bookingId=${encodeURIComponent(bookingId)}`) as Promise<PaymentInitResponse>,
+  },
+};
+
+export type BookingPassengerRecord = {
+  seat: string;
+  fullName: string;
+  age: number;
+  gender: string;
+  nid?: string;
+};
+
+export type BookingRecord = {
+  _id: string;
+  trainId: string;
+  trainCode: string;
+  trainName: string;
+  date: string;
+  origin: string | null;
+  destination: string | null;
+  departureTime: string | null;
+  arrivalTime: string | null;
+  classCode: string;
+  className: string;
+  farePerSeat: number;
+  coachCode: string;
+  seats: string[];
+  passengers: BookingPassengerRecord[];
+  contact: { mobile: string; email: string };
+  totalAmount: number;
+  status: string;
+};
+
+export type PaymentInitResponse = {
+  success: boolean;
+  url?: string;
+  message?: string;
 };
 
 export type CreateBookingPayload = {

@@ -8,3 +8,4 @@ export { FormField, FieldInput } from "./FormField";
 export { PassengerForm } from "./PassengerForm";
 export { ContactForm } from "./ContactForm";
 export { TripSummary } from "./TripSummary";
+export { PaymentSummary } from "./PaymentSummary";

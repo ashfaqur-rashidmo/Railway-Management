@@ -300,6 +300,28 @@ export function buildPassengersHref(
   return `/searchTrain/${encodeURIComponent(selection.trainId)}/passengers?${query.toString()}`;
 }
 
+/**
+ * Link from the passengers step to the payment step, once the booking is
+ * saved. The bookingId identifies the saved booking; the search/seat query
+ * is carried along for the "back" links.
+ */
+export function buildPaymentHref(
+  trainId: string,
+  bookingId: string,
+  params: TripQueryParams & {
+    coach?: string | null;
+    seats?: string | null;
+    hold?: string | number | null;
+  },
+): string {
+  const query = tripQuery(params);
+  query.set("bookingId", bookingId);
+  if (params.coach) query.set("coach", params.coach);
+  if (params.seats) query.set("seats", params.seats);
+  if (params.hold) query.set("hold", String(params.hold));
+  return `/searchTrain/${encodeURIComponent(trainId)}/payment?${query.toString()}`;
+}
+
 /** Link back from the passengers step to the seats (trip-details) step. */
 export function buildSeatsHref(
   trainId: string,
