@@ -1,8 +1,5 @@
-import { Info } from "lucide-react";
-import { AddTrainForm } from "@/components/dashboard/AddTrainForm";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { TrainsSection } from "@/components/dashboard/TrainsSection";
 
-// TODO: Protect with requireRole("operator") when train data is connected.
 export default function OperatorTrainsPage() {
   return (
     <div className="mx-auto grid max-w-6xl gap-6">
@@ -17,17 +14,7 @@ export default function OperatorTrainsPage() {
           scheduled separately under Journeys.
         </p>
       </header>
-
-      <Alert className="border-amber-200 bg-amber-50 text-amber-900 [&>svg]:text-amber-700">
-        <Info />
-        <AlertTitle>Form only — nothing is saved yet</AlertTitle>
-        <AlertDescription className="text-amber-800">
-          This form collects train information in the browser only. The
-          database connection (POST /api/trains) will be implemented later.
-        </AlertDescription>
-      </Alert>
-
-      <AddTrainForm />
+      <TrainsSection canManage={false} showAddForm />
     </div>
   );
 }

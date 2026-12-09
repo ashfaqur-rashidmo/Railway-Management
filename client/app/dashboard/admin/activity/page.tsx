@@ -1,13 +1,20 @@
-import { PlaceholderPage } from "@/components/dashboard/PlaceholderPage";
+import { BookingsTable } from "@/components/dashboard/BookingsTable";
+import { PaymentsTable } from "@/components/dashboard/PaymentsTable";
 
-// TODO: Protect with requireRole("admin") when this screen is implemented.
 export default function AdminActivityPage() {
   return (
-    <PlaceholderPage
-      eyebrow="Admin"
-      title="Activity"
-      description="Monitor platform activity and flagged manual-handling cases."
-      homeHref="/dashboard/admin"
-    />
+    <div className="mx-auto grid max-w-6xl gap-6">
+      <header className="grid gap-2">
+        <p className="text-sm font-semibold text-rail">Admin</p>
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-900">
+          Activity
+        </h1>
+        <p className="max-w-2xl text-sm leading-6 text-slate-600">
+          The latest bookings and payment attempts across the platform.
+        </p>
+      </header>
+      <BookingsTable admin />
+      <PaymentsTable />
+    </div>
   );
 }

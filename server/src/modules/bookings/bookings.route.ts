@@ -4,7 +4,7 @@ import { db } from '../../db.ts';
 
 const router = express.Router();
 
-export const BOOKING_STATUSES = ['UNPAID', 'CONFIRMED'] as const;
+export const BOOKING_STATUSES = ['UNPAID', 'CONFIRMED', 'CANCELLED'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 const MAX_PASSENGERS = 4;
@@ -306,6 +306,96 @@ router.post('/', async (req: Request, res: Response) => {
   } catch (err) {
     console.error(err);
     return fail(res, 500, 'INTERNAL_ERROR', 'Could not save the booking.');
+  }
+});
+
+// GET /bookings?email=... (or ?mobile=...) -> the traveller's bookings,
+// newest first. Used by the passenger "My bookings" page, which looks the
+// signed-in account up by its email (bookings store the contact email).
+// Admin/operator dashboards use ?all=true for every booking.
+router.get('/', async (req: Request, res: Response) => {
+  const email =
+    typeof req.query.email === 'string'
+      ? req.query.email.trim().toLowerCase()
+      : '';
+  const mobile =
+    typeof req.query.mobile === 'string' ? req.query.mobile.trim() : '';
+  const all = req.query.all === 'true';
+
+  if (!email && !mobile && !all) {
+    return fail(
+      res,
+      400,
+      'VALIDATION_ERROR',
+      'email (or mobile) query parameter is required.',
+    );
+  }
+
+  const conditions: Record<string, unknown>[] = [];
+  if (email) conditions.push({ 'contact.email': email });
+  if (mobile) conditions.push({ 'contact.mobile': mobile });
+  const filter =
+    conditions.length > 0 ? { $or: conditions } : {};
+
+  try {
+    const list = await bookings
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .toArray();
+    return res.json({ count: list.length, bookings: list });
+  } catch (err) {
+    console.error(err);
+    return fail(res, 500, 'INTERNAL_ERROR', 'Could not load bookings.');
+  }
+});
+
+// PATCH /bookings/:id { status } -> admin/operator updates a booking status.
+router.patch('/:id', async (req: Request, res: Response) => {
+  const id = toId(String(req.params.id));
+  if (!id) return fail(res, 400, 'INVALID_ID', 'Invalid booking id.');
+
+  const status = (req.body ?? {}).status;
+  if (
+    typeof status !== 'string' ||
+    !(BOOKING_STATUSES as readonly string[]).includes(status)
+  ) {
+    return fail(
+      res,
+      400,
+      'VALIDATION_ERROR',
+      `status must be one of: ${BOOKING_STATUSES.join(', ')}.`,
+    );
+  }
+
+  try {
+    const updated = await bookings.findOneAndUpdate(
+      { _id: id },
+      { $set: { status: status as BookingStatus, updatedAt: new Date() } },
+      { returnDocument: 'after' },
+    );
+    if (!updated) return fail(res, 404, 'NOT_FOUND', 'Booking not found.');
+    return res.json(updated);
+  } catch (err) {
+    console.error(err);
+    return fail(res, 500, 'INTERNAL_ERROR', 'Could not update the booking.');
+  }
+});
+
+// DELETE /bookings/:id -> remove a booking (admin dashboards).
+router.delete('/:id', async (req: Request, res: Response) => {
+  const id = toId(String(req.params.id));
+  if (!id) return fail(res, 400, 'INVALID_ID', 'Invalid booking id.');
+
+  try {
+    const result = await bookings.deleteOne({ _id: id });
+    if (result.deletedCount === 0) {
+      return fail(res, 404, 'NOT_FOUND', 'Booking not found.');
+    }
+    return res.json({ deleted: true, id: String(id) });
+  } catch (err) {
+    console.error(err);
+    return fail(res, 500, 'INTERNAL_ERROR', 'Could not delete the booking.');
   }
 });
 

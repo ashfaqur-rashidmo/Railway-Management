@@ -11,7 +11,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { requireRole } from "@/lib/auth-guards";
+import { getSession } from "@/lib/auth-guards";
+import { DashboardStats } from "@/components/dashboard/DashboardStats";
 
 type AdminSection = {
   href: string;
@@ -34,55 +35,55 @@ const ADMIN_SECTIONS: AdminSection[] = [
     label: "Operators",
     description: "Manage operator accounts and train assignments.",
     icon: UserCog,
-    implemented: false,
+    implemented: true,
   },
   {
     href: "/dashboard/admin/trains",
     label: "Trains",
     description: "Manage trains across the whole platform.",
     icon: TrainFront,
-    implemented: false,
+    implemented: true,
   },
   {
     href: "/dashboard/admin/stations",
     label: "Stations",
     description: "Create and manage railway stations.",
     icon: MapPin,
-    implemented: false,
+    implemented: true,
   },
   {
     href: "/dashboard/admin/journeys",
     label: "Journeys",
     description: "Schedule journeys with capacity up to 100 seats.",
     icon: CalendarRange,
-    implemented: false,
+    implemented: true,
   },
   {
     href: "/dashboard/admin/bookings",
     label: "Bookings",
     description: "View all passenger bookings.",
     icon: Ticket,
-    implemented: false,
+    implemented: true,
   },
   {
     href: "/dashboard/admin/payments",
     label: "Payments",
     description: "View payment records and flagged cases.",
     icon: CreditCard,
-    implemented: false,
+    implemented: true,
   },
   {
     href: "/dashboard/admin/activity",
     label: "Activity",
     description: "Monitor platform activity.",
     icon: Activity,
-    implemented: false,
+    implemented: true,
   },
 ];
 
 export default async function AdminDashboardPage() {
-  const session = await requireRole("admin");
-  const name = session.user.name || session.user.email || "Admin";
+  const session = await getSession();
+  const name = session?.user.name || session?.user.email || "Admin";
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6">
@@ -96,6 +97,8 @@ export default async function AdminDashboardPage() {
           payments, and platform activity from here.
         </p>
       </header>
+
+      <DashboardStats variant="admin" />
 
       <section
         aria-label="Admin sections"

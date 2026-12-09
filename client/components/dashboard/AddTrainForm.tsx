@@ -27,16 +27,12 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
+import { api } from "@/lib/api";
 
 /**
  * Train identity form (see docs/database-design.md §4.2 `trains`):
- * `code`, `name`, and `active` only. Operator assignments are added
- * by the server from the signed-in session when this is connected.
- * Route/date/capacity/fare belong to a journey, not a train.
- *
- * TODO: Connect submission to POST /api/trains (docs/api-design.md
- * §2.2) when the database layer is implemented. For now submitting
- * only validates locally and previews the result — nothing is saved.
+ * `code`, `name`, and `active` only. Route/date/capacity/fare belong
+ * to a journey, not a train. Submitting saves via POST /trains.
  */
 const trainSchema = z.object({
   code: z
@@ -64,7 +60,7 @@ const emptyValues: TrainFormValues = {
   active: true,
 };
 
-export function AddTrainForm() {
+export function AddTrainForm({ onCreated }: { onCreated?: () => void }) {
   const {
     register,
     handleSubmit,
@@ -78,15 +74,31 @@ export function AddTrainForm() {
   });
 
   const [submittedTrains, setSubmittedTrains] = useState<TrainFormValues[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const watchedCode = useWatch({ control, name: "code" });
   const watchedName = useWatch({ control, name: "name" });
   const watchedActive = useWatch({ control, name: "active" });
 
-  function onSubmit(values: TrainFormValues) {
-    // Demo-only for now: keep the entry in local state and show it in
-    // the preview/list. No API or database call is made yet.
-    setSubmittedTrains((current) => [values, ...current]);
+  async function onSubmit(values: TrainFormValues) {
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await api.trains.create({
+        code: values.code.trim().toUpperCase(),
+        name: values.name.trim(),
+        active: values.active,
+      });
+      setSubmittedTrains((current) => [values, ...current]);
+      onCreated?.();
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Could not save the train.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function handleReset() {
@@ -166,9 +178,10 @@ export function AddTrainForm() {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Button
                   type="submit"
+                  disabled={submitting}
                   className="h-11 bg-rail px-5 text-white hover:bg-rail-soft"
                 >
-                  Add train
+                  {submitting ? "Adding…" : "Add train"}
                 </Button>
                 <Button
                   type="button"
@@ -183,10 +196,15 @@ export function AddTrainForm() {
             </FieldGroup>
           </form>
 
+          {submitError && (
+            <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+              {submitError}
+            </p>
+          )}
           <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500">
             <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            Assigned operator is added automatically from your signed-in
-            account when saving is connected — you never pick it here.
+            Saving creates the train immediately; routes and fares belong
+            to its journeys.
           </p>
         </CardContent>
       </Card>
@@ -231,20 +249,17 @@ export function AddTrainForm() {
           <>
             <Alert className="border-emerald-200 bg-emerald-50 text-emerald-900 [&>svg]:text-emerald-700">
               <CheckCircle2 />
-              <AlertTitle>Train received (demo only)</AlertTitle>
+              <AlertTitle>Train saved</AlertTitle>
               <AlertDescription className="text-emerald-800">
                 “{submittedTrains[0].name}” ({submittedTrains[0].code}) was
-                captured by this form but <strong>not saved</strong> — the
-                database connection comes later.
+                saved. It now appears in the trains list above.
               </AlertDescription>
             </Alert>
 
             <Card>
               <CardHeader>
                 <CardTitle>Added in this session</CardTitle>
-                <CardDescription>
-                  Local preview only — nothing is stored yet.
-                </CardDescription>
+                <CardDescription>Saved to the database.</CardDescription>
               </CardHeader>
               <CardContent>
                 <ul className="grid gap-2">
@@ -270,8 +285,7 @@ export function AddTrainForm() {
             <Info />
             <AlertTitle>Nothing saved yet</AlertTitle>
             <AlertDescription>
-              Fill in the form and choose “Add train” — for now the result
-              only appears here as a preview.
+              Fill in the form and choose “Add train” to save it.
             </AlertDescription>
           </Alert>
         )}

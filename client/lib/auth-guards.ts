@@ -1,28 +1,15 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { DEFAULT_USER_ROLE, USER_ROLES, type UserRole } from "@/lib/roles";
+import {
+  dashboardPathForRole,
+  getUserRole,
+  type UserRole,
+} from "@/lib/roles";
+
+export { dashboardPathForRole, getUserRole, isUserRole } from "@/lib/roles";
 
 export type AuthSession = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
-
-export function isUserRole(role: unknown): role is UserRole {
-  return typeof role === "string" && (USER_ROLES as readonly string[]).includes(role);
-}
-
-export function getUserRole(role: unknown): UserRole {
-  return isUserRole(role) ? role : DEFAULT_USER_ROLE;
-}
-
-export function dashboardPathForRole(role: UserRole): string {
-  switch (role) {
-    case "admin":
-      return "/dashboard/admin";
-    case "operator":
-      return "/dashboard/operator";
-    case "passenger":
-      return "/dashboard/passenger";
-  }
-}
 
 export async function getSession(): Promise<AuthSession | null> {
   return auth.api.getSession({

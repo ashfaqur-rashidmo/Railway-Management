@@ -161,4 +161,21 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
+// DELETE /stations/:id -> delete a station (admin only).
+router.delete('/:id', async (req, res) => {
+  if (!isAdmin(res)) return fail(res, 403, 'FORBIDDEN', 'Only admins can delete stations.');
+
+  const id = toId(String(req.params.id));
+  if (!id) return fail(res, 400, 'INVALID_ID', 'Invalid station id.');
+
+  try {
+    const result = await stations.deleteOne({ _id: id });
+    if (result.deletedCount === 0) return fail(res, 404, 'NOT_FOUND', 'Station not found.');
+    res.json({ deleted: true, id: String(id) });
+  } catch (err) {
+    console.error(err);
+    fail(res, 500, 'INTERNAL_ERROR', 'Could not delete the station.');
+  }
+});
+
 export default router;

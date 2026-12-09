@@ -1,15 +1,12 @@
 import { Info } from "lucide-react";
 import { UsersRoleTable } from "@/components/dashboard/UsersRoleTable";
 import { listUsers } from "@/lib/admin-users";
-import { requireSession } from "@/lib/auth-guards";
+import { getSession } from "@/lib/auth-guards";
 
-// NOTE: This page is intentionally NOT restricted to admins yet — any
-// signed-in user can open it so it can be built and tested. The
-// dashboard layout already requires a session. Before production,
-// protect this page and /api/admin/users with the admin role
-// (see docs/api-design.md §2.4 and docs/security.md).
+// NOTE: Guards are intentionally OFF for now (see dashboard layout);
+// re-protect with requireRole("admin") before production.
 export default async function AdminUsersPage() {
-  const session = await requireSession();
+  const session = await getSession();
   const users = await listUsers();
 
   return (
@@ -34,7 +31,7 @@ export default async function AdminUsersPage() {
         </p>
       </div>
 
-      <UsersRoleTable initialUsers={users} currentUserId={session.user.id} />
+      <UsersRoleTable initialUsers={users} currentUserId={session?.user.id ?? ""} />
     </div>
   );
 }

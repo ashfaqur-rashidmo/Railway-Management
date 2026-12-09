@@ -27,6 +27,7 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(body),
       }),
+    delete: (id: string) => request(`/stations/${id}`, { method: 'DELETE' }),
   },
   trains: {
     list: () => request('/trains'),
@@ -38,6 +39,7 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(body),
       }),
+    delete: (id: string) => request(`/trains/${id}`, { method: 'DELETE' }),
   },
   availability: {
     list: (params?: Record<string, string>) => {
@@ -60,6 +62,26 @@ export const api = {
       }) as Promise<CreateBookingResponse>,
     get: (bookingId: string) =>
       request(`/bookings/${encodeURIComponent(bookingId)}`) as Promise<BookingRecord>,
+    // The signed-in passenger's bookings, looked up by account email.
+    // Admin/operator dashboards pass { all: true } for every booking.
+    list: (params: { email?: string; mobile?: string; all?: boolean }) => {
+      const qs = new URLSearchParams(
+        Object.entries(params)
+          .filter(([, v]) => Boolean(v))
+          .map(([k, v]) => [k, String(v)]) as [string, string][],
+      );
+      return request(`/bookings?${qs.toString()}`) as Promise<{
+        count: number;
+        bookings: BookingRecord[];
+      }>;
+    },
+    updateStatus: (id: string, status: string) =>
+      request(`/bookings/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }) as Promise<BookingRecord>,
+    delete: (id: string) =>
+      request(`/bookings/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   },
   payment: {
     init: (bookingId: string, paymentMethod?: string) =>
@@ -67,6 +89,11 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ bookingId, ...(paymentMethod ? { paymentMethod } : {}) }),
       }) as Promise<PaymentInitResponse>,
+    list: () =>
+      request('/payment/list') as Promise<{
+        count: number;
+        payments: PaymentRecordFront[];
+      }>,
   },
 };
 
@@ -102,6 +129,21 @@ export type BookingRecord = {
   paidWith?: string;
   paymentTranId?: string;
   paymentMethod?: string;
+  createdAt?: string;
+};
+
+export type PaymentRecordFront = {
+  _id: string;
+  bookingId: string;
+  trainId?: string;
+  tranId: string;
+  bankTranId?: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  paidWith?: string | null;
+  paymentMethod?: string | null;
+  pnr?: string | null;
   createdAt?: string;
 };
 

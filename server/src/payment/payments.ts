@@ -16,6 +16,22 @@ const clientBaseUrl = (
   process.env.NEXT_PUBLIC_CLIENT_URL ?? 'http://localhost:3000'
 ).replace(/\/$/, '');
 
+// GET /payment/list -> recent payment records (admin dashboard).
+paymentsRouter.get('/list', async (_req: Request, res: Response) => {
+  try {
+    const payments = await db
+      .collection<PaymentRecord>('payments')
+      .find({})
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .toArray();
+    return res.json({ count: payments.length, payments });
+  } catch (err) {
+    console.error('Could not load payments:', err);
+    return res.status(500).json({ success: false, message: 'Could not load payments.' });
+  }
+});
+
 paymentsRouter.get('/', (_req: Request, res: Response) => {
   res.json({
     success: true,

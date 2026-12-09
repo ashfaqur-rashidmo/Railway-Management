@@ -1,13 +1,19 @@
-import { PlaceholderPage } from "@/components/dashboard/PlaceholderPage";
+import { PaymentsTable } from "@/components/dashboard/PaymentsTable";
 
-// TODO: Protect with requireRole("admin") when this screen is implemented.
 export default function AdminPaymentsPage() {
   return (
-    <PlaceholderPage
-      eyebrow="Admin"
-      title="Payments"
-      description="View all payment records, including cases flagged for manual refund handling."
-      homeHref="/dashboard/admin"
-    />
+    <div className="mx-auto grid max-w-6xl gap-6">
+      <header className="grid gap-2">
+        <p className="text-sm font-semibold text-rail">Admin · Manage</p>
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-900">
+          Payments
+        </h1>
+        <p className="max-w-2xl text-sm leading-6 text-slate-600">
+          Every payment attempt — successful, failed and cancelled — with
+          its transaction reference and amount.
+        </p>
+      </header>
+      <PaymentsTable />
+    </div>
   );
 }

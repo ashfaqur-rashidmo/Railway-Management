@@ -205,4 +205,21 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
+// DELETE /trains/:id -> delete a train (admin only, like create).
+router.delete('/:id', async (req, res) => {
+  if (!isAdmin(res)) return fail(res, 403, 'FORBIDDEN', 'Only admins can delete trains.');
+
+  const id = toId(String(req.params.id));
+  if (!id) return fail(res, 400, 'INVALID_ID', 'Invalid train id.');
+
+  try {
+    const result = await trains.deleteOne({ _id: id });
+    if (result.deletedCount === 0) return fail(res, 404, 'NOT_FOUND', 'Train not found.');
+    res.json({ deleted: true, id: String(id) });
+  } catch (err) {
+    console.error(err);
+    fail(res, 500, 'INTERNAL_ERROR', 'Could not delete the train.');
+  }
+});
+
 export default router;
