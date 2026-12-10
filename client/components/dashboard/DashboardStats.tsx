@@ -70,10 +70,9 @@ export function DashboardStats({
             ? ((stationsRes.value as { stations?: unknown[] }).stations ??
               stationsRes.value)
             : [];
-        const bookings =
-          bookingsRes.status === "fulfilled"
-            ? (bookingsRes.value.bookings ?? [])
-            : [];
+        const bookingsData =
+          bookingsRes.status === "fulfilled" ? bookingsRes.value : null;
+        const bookings = bookingsData?.bookings ?? [];
         const confirmedBookings = bookings.filter(
           (b) => b.status === "CONFIRMED" || b.status === "PAID",
         );
@@ -82,7 +81,7 @@ export function DashboardStats({
           trains: trains.length,
           stations: Array.isArray(stationData) ? stationData.length : null,
           journeys: journeyCount(trains),
-          bookings: bookings.length,
+          bookings: bookingsData?.count ?? bookings.length,
           confirmed: confirmedBookings.length,
           payments:
             paymentsRes.status === "fulfilled" && paymentsRes.value

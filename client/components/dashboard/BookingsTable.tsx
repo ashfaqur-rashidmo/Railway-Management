@@ -24,24 +24,39 @@ function statusPill(status: string) {
  * All bookings for admin/operator dashboards. Admins can change a
  * booking's status and delete it; operators get the read-only view.
  */
+const PAGE_LIMIT = 10;
+
 export function BookingsTable({ admin }: { admin: boolean }) {
   const [bookings, setBookings] = useState<BookingRecord[] | null>(null);
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  // Server aggregation: $match (status) + $sort + $lookup (latest payment)
+  // + $project, paged with $skip/$limit inside $facet.
   const load = useCallback(() => {
     api.bookings
-      .list({ all: true })
+      .list({
+        all: true,
+        page,
+        limit: PAGE_LIMIT,
+        ...(statusFilter ? { status: statusFilter } : {}),
+      })
       .then((data) => {
         setBookings(data.bookings ?? []);
+        setTotal(data.count ?? 0);
+        setTotalPages(data.totalPages ?? 1);
         setError(null);
       })
       .catch((err: unknown) => {
         setBookings([]);
         setError(err instanceof Error ? err.message : "Could not load bookings.");
       });
-  }, []);
+  }, [page, statusFilter]);
 
   useEffect(() => {
     load();
@@ -97,9 +112,24 @@ export function BookingsTable({ admin }: { admin: boolean }) {
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-heading text-lg font-bold text-slate-900">
-          Bookings {bookings !== null && `(${bookings.length})`}
+          Bookings {bookings !== null && `(${total})`}
         </h2>
-        <label className="relative">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-10 rounded-lg border border-slate-200 bg-white px-2.5 text-sm outline-none transition focus:border-rail"
+          >
+            <option value="">All statuses</option>
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </select>
+          <label className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <span className="sr-only">Search bookings</span>
           <input
@@ -107,8 +137,9 @@ export function BookingsTable({ admin }: { admin: boolean }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search passenger, email, PNR"
             className="h-10 w-64 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-rail focus:ring-2 focus:ring-rail/10"
-          />
-        </label>
+            />
+          </label>
+        </div>
       </div>
 
       {error && (
@@ -137,6 +168,7 @@ export function BookingsTable({ admin }: { admin: boolean }) {
                 <th className="py-2 pr-3 font-medium">Journey</th>
                 <th className="py-2 pr-3 font-medium">Total</th>
                 <th className="py-2 pr-3 font-medium">Status</th>
+                <th className="py-2 pr-3 font-medium">Latest payment</th>
                 <th className="py-2 text-right font-medium">Actions</th>
               </tr>
             </thead>
@@ -185,6 +217,22 @@ export function BookingsTable({ admin }: { admin: boolean }) {
                         <span className={statusPill(booking.status)}>{booking.status}</span>
                       )}
                     </td>
+                    <td className="py-3 pr-3">
+                      {booking.latestPayment ? (
+                        <>
+                          <span className={statusPill(booking.latestPayment.status)}>
+                            {booking.latestPayment.status}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-slate-400">
+                            {booking.latestPayment.paidWith ||
+                              booking.latestPayment.paymentMethod ||
+                              "—"}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-xs text-slate-400">No payment yet</span>
+                      )}
+                    </td>
                     <td className="py-3">
                       <div className="flex items-center justify-end gap-2">
                         <Link
@@ -215,6 +263,33 @@ export function BookingsTable({ admin }: { admin: boolean }) {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {bookings !== null && total > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <p className="text-xs text-slate-400">
+            Page {page} of {totalPages} · {total} bookings · $match → $sort →
+            $lookup → $project → $facet ($skip/$limit)
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-rail hover:text-rail disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-rail hover:text-rail disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
         </div>
       )}
     </section>

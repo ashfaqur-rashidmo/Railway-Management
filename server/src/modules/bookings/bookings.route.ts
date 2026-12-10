@@ -309,10 +309,23 @@ router.post('/', async (req: Request, res: Response) => {
   }
 });
 
-// GET /bookings?email=... (or ?mobile=...) -> the traveller's bookings,
-// newest first. Used by the passenger "My bookings" page, which looks the
-// signed-in account up by its email (bookings store the contact email).
-// Admin/operator dashboards use ?all=true for every booking.
+function parsePageParams(req: Request): { page: number; limit: number } {
+  const pageRaw = Number.parseInt(String(req.query.page ?? '1'), 10);
+  const limitRaw = Number.parseInt(String(req.query.limit ?? '20'), 10);
+  return {
+    page: Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1,
+    limit: Number.isFinite(limitRaw)
+      ? Math.min(100, Math.max(1, limitRaw))
+      : 20,
+  };
+}
+
+// GET /bookings?email=...&status=...&page=1&limit=20
+// Aggregation pipeline: $match (traveller/status filter) -> $sort (newest)
+// -> $lookup (latest payment per booking) -> $project (response shape)
+// -> $facet ($skip/$limit page + matching total in one round trip).
+// No email/mobile/all = every booking (admin/operator dashboards);
+// ?email= scopes it to one traveller (passenger "My bookings").
 router.get('/', async (req: Request, res: Response) => {
   const email =
     typeof req.query.email === 'string'
@@ -320,27 +333,150 @@ router.get('/', async (req: Request, res: Response) => {
       : '';
   const mobile =
     typeof req.query.mobile === 'string' ? req.query.mobile.trim() : '';
-  const all = req.query.all === 'true';
+  const status =
+    typeof req.query.status === 'string' ? req.query.status.trim() : '';
+  const { page, limit } = parsePageParams(req);
+  const skip = (page - 1) * limit;
 
-  // No parameter (or ?all=true): all bookings, newest first — used by the
-  // admin/operator dashboards. With email/mobile: only that traveller's.
-
-  const conditions: Record<string, unknown>[] = [];
-  if (email) conditions.push({ 'contact.email': email });
-  if (mobile) conditions.push({ 'contact.mobile': mobile });
-  const filter =
-    conditions.length > 0 ? { $or: conditions } : {};
+  const and: Record<string, unknown>[] = [];
+  const travellerConditions: Record<string, unknown>[] = [];
+  if (email) travellerConditions.push({ 'contact.email': email });
+  if (mobile) travellerConditions.push({ 'contact.mobile': mobile });
+  if (travellerConditions.length > 0) and.push({ $or: travellerConditions });
+  if (status) and.push({ status });
+  const match = and.length > 0 ? { $and: and } : {};
 
   try {
-    const list = await bookings
-      .find(filter)
-      .sort({ createdAt: -1 })
-      .limit(100)
+    const [result] = await bookings
+      .aggregate([
+        { $match: match },
+        { $sort: { createdAt: -1 } },
+        {
+          $lookup: {
+            from: 'payments',
+            let: { bid: '$_id' },
+            pipeline: [
+              { $match: { $expr: { $eq: ['$bookingId', '$$bid'] } } },
+              { $sort: { createdAt: -1 } },
+              { $limit: 1 },
+            ],
+            as: '_latestPayment',
+          },
+        },
+        {
+          $project: {
+            _id: 1,
+            trainId: 1,
+            trainCode: 1,
+            trainName: 1,
+            date: 1,
+            origin: 1,
+            destination: 1,
+            departureTime: 1,
+            arrivalTime: 1,
+            classCode: 1,
+            className: 1,
+            farePerSeat: 1,
+            coachCode: 1,
+            seats: 1,
+            passengers: 1,
+            contact: 1,
+            totalAmount: 1,
+            status: 1,
+            pnr: 1,
+            paidAt: 1,
+            paidWith: 1,
+            paymentMethod: 1,
+            createdAt: 1,
+            latestPayment: { $arrayElemAt: ['$_latestPayment', 0] },
+          },
+        },
+        {
+          $facet: {
+            metadata: [{ $count: 'total' }],
+            data: [{ $skip: skip }, { $limit: limit }],
+          },
+        },
+      ])
       .toArray();
-    return res.json({ count: list.length, bookings: list });
+
+    const total = result?.metadata?.[0]?.total ?? 0;
+    const list = result?.data ?? [];
+    return res.json({
+      count: total,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      bookings: list,
+    });
   } catch (err) {
     console.error(err);
     return fail(res, 500, 'INTERNAL_ERROR', 'Could not load bookings.');
+  }
+});
+
+// GET /bookings/stats -> $group analytics for the admin activity page:
+// counts/revenue by status, top trains by revenue, revenue by day.
+router.get('/stats', async (_req: Request, res: Response) => {
+  try {
+    const [byStatus, byTrain, byDate] = await Promise.all([
+      bookings
+        .aggregate([
+          {
+            $group: {
+              _id: '$status',
+              count: { $sum: 1 },
+              revenue: {
+                $sum: {
+                  $cond: [
+                    { $in: ['$status', ['CONFIRMED', 'PAID']] },
+                    '$totalAmount',
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+          { $sort: { _id: 1 } },
+        ])
+        .toArray(),
+      bookings
+        .aggregate([
+          { $match: { status: 'CONFIRMED' } },
+          {
+            $group: {
+              _id: { trainCode: '$trainCode', trainName: '$trainName' },
+              bookings: { $sum: 1 },
+              revenue: { $sum: '$totalAmount' },
+            },
+          },
+          { $sort: { revenue: -1 } },
+          { $limit: 5 },
+        ])
+        .toArray(),
+      bookings
+        .aggregate([
+          { $match: { status: 'CONFIRMED' } },
+          {
+            $group: {
+              _id: '$date',
+              bookings: { $sum: 1 },
+              revenue: { $sum: '$totalAmount' },
+            },
+          },
+          { $sort: { _id: -1 } },
+          { $limit: 7 },
+        ])
+        .toArray(),
+    ]);
+
+    const totalBookings = byStatus.reduce((sum, row) => sum + row.count, 0);
+    const totalRevenue = byStatus.reduce((sum, row) => sum + row.revenue, 0);
+    return res.json({ totalBookings, totalRevenue, byStatus, byTrain, byDate });
+  } catch (err) {
+    console.error(err);
+    return fail(res, 500, 'INTERNAL_ERROR', 'Could not load booking statistics.');
   }
 });
 
@@ -393,44 +529,49 @@ router.delete('/:id', async (req: Request, res: Response) => {
   }
 });
 
-router.get("/agg", async (req, res) => {
-  const pipeline = [
-    {
-      $group: {
-        _id: "$trainCode",
-        trainName: { $first: "$trainName" },
-        date: { $first: "$date" },
-        totalAmount: { $sum: "$totalAmount" },
-        status: { $first: "$status" }
-      }
-    },
-     {
-       $match: {
-         status: "CONFIRMED"
-       }
-     },
-     {
-        $sort: {
-          createdAt: -1
-        }
-     },
-     {
-       $project: {
-          trainCode: 1,
-          trainName: 1,
-          date: 1,
-          totalAmount: 1,
-          status: 1
-       }
-     },
-    //  {
-    //    $limit: 5
-    //  }
-  ]
+// GET /bookings/agg?date=YYYY-MM-DD&page=1&limit=10
+// Confirmed revenue grouped by train + travel date:
+// $match (confirmed, optional date) -> $group (revenue per train/day)
+// -> $sort (biggest first) -> $skip/$limit (page) -> $project (shape).
+router.get('/agg', async (req: Request, res: Response) => {
+  const { page, limit } = parsePageParams(req);
+  const date =
+    typeof req.query.date === 'string' ? req.query.date.trim() : '';
+  const match: Record<string, unknown> = { status: 'CONFIRMED' };
+  if (date) match.date = date;
 
-  const result = await bookings.aggregate(pipeline).toArray();
-  // const result = await bookings.find().toArray();
-  return res.json(result);
+  try {
+    const result = await bookings
+      .aggregate([
+        { $match: match },
+        {
+          $group: {
+            _id: { trainCode: '$trainCode', date: '$date' },
+            trainName: { $first: '$trainName' },
+            bookings: { $sum: 1 },
+            revenue: { $sum: '$totalAmount' },
+          },
+        },
+        { $sort: { revenue: -1 } },
+        { $skip: (page - 1) * limit },
+        { $limit: limit },
+        {
+          $project: {
+            _id: 0,
+            trainCode: '$_id.trainCode',
+            date: '$_id.date',
+            trainName: 1,
+            bookings: 1,
+            revenue: 1,
+          },
+        },
+      ])
+      .toArray();
+    return res.json(result);
+  } catch (err) {
+    console.error(err);
+    return fail(res, 500, 'INTERNAL_ERROR', 'Could not load booking aggregation.');
+  }
 });
 
 // GET /bookings/:id -> one booking (used to verify / before payment).

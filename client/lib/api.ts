@@ -62,19 +62,25 @@ export const api = {
       }) as Promise<CreateBookingResponse>,
     get: (bookingId: string) =>
       request(`/bookings/${encodeURIComponent(bookingId)}`) as Promise<BookingRecord>,
-    // The signed-in passenger's bookings, looked up by account email.
-    // Admin/operator dashboards pass { all: true } for every booking.
-    list: (params: { email?: string; mobile?: string; all?: boolean }) => {
+    // Bookings via the aggregation pipeline ($match/$sort/$lookup/$project
+    // + $facet paging). Filter by email/mobile/status, page with $skip/$limit.
+    list: (params: {
+      email?: string;
+      mobile?: string;
+      status?: string;
+      all?: boolean;
+      page?: number;
+      limit?: number;
+    }) => {
       const qs = new URLSearchParams(
         Object.entries(params)
           .filter(([, v]) => Boolean(v))
           .map(([k, v]) => [k, String(v)]) as [string, string][],
       );
-      return request(`/bookings?${qs.toString()}`) as Promise<{
-        count: number;
-        bookings: BookingRecord[];
-      }>;
+      return request(`/bookings?${qs.toString()}`) as Promise<BookingListResponse>;
     },
+    stats: () =>
+      request('/bookings/stats') as Promise<BookingStatsResponse>,
     updateStatus: (id: string, status: string) =>
       request(`/bookings/${encodeURIComponent(id)}`, {
         method: 'PATCH',
@@ -124,6 +130,8 @@ export type BookingRecord = {
   contact: { mobile: string; email: string };
   totalAmount: number;
   status: string;
+  /** Latest payment joined via $lookup (admin bookings list). */
+  latestPayment?: PaymentRecordFront | null;
   pnr?: string;
   paidAt?: string;
   paidWith?: string;
@@ -145,6 +153,28 @@ export type PaymentRecordFront = {
   paymentMethod?: string | null;
   pnr?: string | null;
   createdAt?: string;
+};
+
+export type BookingListResponse = {
+  /** Total matching bookings (all pages), from the $facet metadata. */
+  count: number;
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  bookings: BookingRecord[];
+};
+
+export type BookingStatsResponse = {
+  totalBookings: number;
+  totalRevenue: number;
+  byStatus: { _id: string; count: number; revenue: number }[];
+  byTrain: {
+    _id: { trainCode: string; trainName: string };
+    bookings: number;
+    revenue: number;
+  }[];
+  byDate: { _id: string; bookings: number; revenue: number }[];
 };
 
 export type PaymentInitResponse = {

@@ -1,4 +1,5 @@
 import { BookingsTable } from "@/components/dashboard/BookingsTable";
+import { BookingStats } from "@/components/dashboard/BookingStats";
 import { PaymentsTable } from "@/components/dashboard/PaymentsTable";
 
 export default function AdminActivityPage() {
@@ -13,6 +14,7 @@ export default function AdminActivityPage() {
           The latest bookings and payment attempts across the platform.
         </p>
       </header>
+      <BookingStats />
       <BookingsTable admin />
       <PaymentsTable />
     </div>
