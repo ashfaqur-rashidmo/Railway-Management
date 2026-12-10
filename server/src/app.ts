@@ -6,6 +6,7 @@ import stationsRouter from './Stations/stations.ts';
 import trainsRouter from './Trains/trains.ts';
 import { paymentsRouter } from './payment/payments.ts';
 import { bookingsRouter } from './modules/bookings/bookings.route.ts';
+import { usersRouter } from './modules/users/users.route.ts';
 
 const app: Express = express();
 
@@ -21,7 +22,10 @@ app.use("/trains", trainsRouter);
 app.use("/availability", availabiltyRouter);
 app.use("/search", searchRouter);
 app.use("/payment", paymentsRouter);
+app.use("/payments", paymentsRouter);
 app.use("/bookings", bookingsRouter);
+app.use("/users", usersRouter);
+app.use("/user", usersRouter);
 
 app.get('/', (req: Request, res: Response) => {
   res.send('Hello Rail Buddy!');

@@ -32,14 +32,30 @@ paymentsRouter.get('/list', async (_req: Request, res: Response) => {
   }
 });
 
-paymentsRouter.get('/', (_req: Request, res: Response) => {
-  res.json({
-    success: true,
-    message: 'Payment service is running.',
-    endpoints: {
-      init: 'POST /payment/init',
-    },
-  });
+// GET /payment (alias /payments) -> service info + all payment records,
+// newest first (max 100), so the data is visible at a glance.
+paymentsRouter.get('/', async (_req: Request, res: Response) => {
+  try {
+    const payments = await db
+      .collection<PaymentRecord>('payments')
+      .find({})
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .toArray();
+    return res.json({
+      success: true,
+      message: 'Payment service is running.',
+      endpoints: {
+        init: 'POST /payment/init',
+        list: 'GET /payment/list',
+      },
+      count: payments.length,
+      payments,
+    });
+  } catch (err) {
+    console.error('Could not load payments:', err);
+    return res.status(500).json({ success: false, message: 'Could not load payments.' });
+  }
 });
 
 type BookingForPayment = {

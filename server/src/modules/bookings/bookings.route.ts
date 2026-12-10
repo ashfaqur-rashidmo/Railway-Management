@@ -322,14 +322,8 @@ router.get('/', async (req: Request, res: Response) => {
     typeof req.query.mobile === 'string' ? req.query.mobile.trim() : '';
   const all = req.query.all === 'true';
 
-  if (!email && !mobile && !all) {
-    return fail(
-      res,
-      400,
-      'VALIDATION_ERROR',
-      'email (or mobile) query parameter is required.',
-    );
-  }
+  // No parameter (or ?all=true): all bookings, newest first — used by the
+  // admin/operator dashboards. With email/mobile: only that traveller's.
 
   const conditions: Record<string, unknown>[] = [];
   if (email) conditions.push({ 'contact.email': email });
@@ -399,6 +393,46 @@ router.delete('/:id', async (req: Request, res: Response) => {
   }
 });
 
+router.get("/agg", async (req, res) => {
+  const pipeline = [
+    {
+      $group: {
+        _id: "$trainCode",
+        trainName: { $first: "$trainName" },
+        date: { $first: "$date" },
+        totalAmount: { $sum: "$totalAmount" },
+        status: { $first: "$status" }
+      }
+    },
+     {
+       $match: {
+         status: "CONFIRMED"
+       }
+     },
+     {
+        $sort: {
+          createdAt: -1
+        }
+     },
+     {
+       $project: {
+          trainCode: 1,
+          trainName: 1,
+          date: 1,
+          totalAmount: 1,
+          status: 1
+       }
+     },
+    //  {
+    //    $limit: 5
+    //  }
+  ]
+
+  const result = await bookings.aggregate(pipeline).toArray();
+  // const result = await bookings.find().toArray();
+  return res.json(result);
+});
+
 // GET /bookings/:id -> one booking (used to verify / before payment).
 router.get('/:id', async (req: Request, res: Response) => {
   const id = toId(String(req.params.id));
@@ -413,5 +447,8 @@ router.get('/:id', async (req: Request, res: Response) => {
     return fail(res, 500, 'INTERNAL_ERROR', 'Could not load the booking.');
   }
 });
+
+
+
 
 export const bookingsRouter = router;
