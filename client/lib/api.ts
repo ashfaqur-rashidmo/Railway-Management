@@ -89,6 +89,11 @@ export const api = {
     delete: (id: string) =>
       request(`/bookings/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   },
+  chat: {
+    // Ask the AI assistant (server: GET /chat/general?message=...).
+    send: (message: string) =>
+      request(`/chat/general?message=${encodeURIComponent(message)}`) as Promise<ChatResponse>,
+  },
   payment: {
     init: (bookingId: string, paymentMethod?: string) =>
       request('/payment/init', {
@@ -175,6 +180,13 @@ export type BookingStatsResponse = {
     revenue: number;
   }[];
   byDate: { _id: string; bookings: number; revenue: number }[];
+};
+
+export type ChatResponse = {
+  success: boolean;
+  /** The assistant's reply text. */
+  message: string;
+  reply?: string;
 };
 
 export type PaymentInitResponse = {
