@@ -1,9 +1,18 @@
 "use client";
 
 import Image from "next/image";
+import { Check } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { TicketSearch } from "@/components/ticket-search";
 import { paymentLogos } from "@/lib/content";
+
+const PAYMENT_BADGES = [
+  { name: "bKash", src: paymentLogos.bKash },
+  { name: "Nagad", src: paymentLogos.Nagad },
+  { name: "Rocket", src: paymentLogos.Rocket },
+  { name: "VISA", src: paymentLogos.VISA },
+  { name: "Mastercard", src: paymentLogos.Mastercard },
+];
 
 export function HeroSection() {
   return (
@@ -16,49 +25,41 @@ export function HeroSection() {
         sizes="100vw"
         className="object-cover"
       />
-      <div className="absolute inset-0 bg-slate-950/70" />
-      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-slate-950/30 to-rail-deep/80" />
+      <div className="absolute inset-0 bg-slate-950/55" />
 
-      <Container className="relative flex flex-col items-center pb-16 pt-20 text-center sm:pb-20 sm:pt-24">
-        <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/85 backdrop-blur-sm">
-          <span className="size-1.5 rounded-full bg-signal" />
-          Bangladesh Railway, one search away
-        </span>
-
-        <h1 className="mt-6 max-w-3xl font-heading text-4xl font-bold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-6xl">
+      <Container className="relative flex flex-col items-center pb-14 pt-16 text-center sm:pb-16 sm:pt-24">
+        <h1 className="max-w-4xl font-heading text-4xl font-medium leading-[1.08] tracking-tight text-white sm:text-6xl lg:text-[64px]">
           Book your Bangladesh train seat in minutes.
         </h1>
 
-        <p className="mt-5 max-w-2xl text-base leading-7 text-white/75 sm:text-lg">
+        <p className="mt-5 max-w-xl text-base leading-7 text-white/85 sm:text-lg">
           Compare intercity trains, see live seats in every class and pay
           securely. No queues at the counter.
         </p>
 
-        <div className="mt-10 flex flex-col items-center gap-3 text-left">
-          <div className="flex items-center gap-3 text-xs text-white/70">
-            <span className="text-rail-soft">Pay with</span>
-            <div className="flex items-center gap-2">
-              <img src={paymentLogos.bKash} alt="bKash" className="size-6" />
-              <img src={paymentLogos.Nagad} alt="Nagad" className="size-6" />
-              <img src={paymentLogos.Rocket} alt="Rocket" className="size-6" />
-              <img src={paymentLogos.VISA} alt="VISA" className="size-6" />
-              <img
-                src={paymentLogos.Mastercard}
-                alt="Mastercard"
-                className="size-6"
-              />
-            </div>
+        <div className="mt-9 flex flex-col items-center gap-4">
+          <div className="flex items-center gap-2.5 text-xs text-white/80">
+            <span>Pay with</span>
+            {PAYMENT_BADGES.map((logo) => (
+              <span
+                key={logo.name}
+                className="rounded-md bg-white px-1.5 py-1"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={logo.src} alt={logo.name} className="h-4 w-auto object-contain" />
+              </span>
+            ))}
           </div>
 
-          <div className="flex items-center gap-6 text-xs text-white/70">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] text-white/60">✓</span>
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1.5 text-xs text-white/80">
+            <span className="inline-flex items-center gap-1.5">
+              <Check className="size-3.5" aria-hidden="true" />
               No overbooking, ever
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] text-white/60">✓</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Check className="size-3.5" aria-hidden="true" />
               Instant PNR on payment
-            </div>
+            </span>
           </div>
         </div>
 

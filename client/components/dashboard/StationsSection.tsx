@@ -87,7 +87,7 @@ export function StationsSection() {
 
   return (
     <div className="grid gap-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <h2 className="font-heading text-lg font-bold text-slate-900">
           Stations {stations !== null && `(${stations.length})`}
         </h2>
@@ -152,7 +152,7 @@ export function StationsSection() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <h2 className="font-heading text-base font-bold text-slate-900">Add a station</h2>
         <form onSubmit={(e) => void handleAdd(e)} className="mt-4 grid gap-3 sm:grid-cols-[160px_minmax(0,1fr)_auto]">
           <div>

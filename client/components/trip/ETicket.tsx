@@ -185,7 +185,7 @@ export function ETicket({ booking, confirmed, className }: ETicketProps) {
               <p className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
                 {booking.departureTime ?? "—"}
               </p>
-              <p className="mt-0.5 truncate text-xs text-slate-500">
+              <p className="mt-0.5 text-xs leading-tight text-slate-500">
                 {booking.origin ?? "Departure"}
               </p>
             </div>
@@ -205,7 +205,7 @@ export function ETicket({ booking, confirmed, className }: ETicketProps) {
               <p className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
                 {booking.arrivalTime ?? "—"}
               </p>
-              <p className="mt-0.5 truncate text-xs text-slate-500">
+              <p className="mt-0.5 text-xs leading-tight text-slate-500">
                 {booking.destination ?? "Arrival"}
                 {isNextDay(booking) && (
                   <span className="font-semibold text-amber-600"> · next day</span>

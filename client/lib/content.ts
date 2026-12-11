@@ -33,21 +33,25 @@ export const features = [
 export const destinations = [
   {
     city: "Dhaka → Chattogram",
+    native: "ঢাকা → চট্টগ্রাম",
     route: "Subarna, Sonar Bangla · from 5h 10m",
     image: "/Photo.png",
   },
   {
     city: "Dhaka → Cox's Bazar",
+    native: "ঢাকা → কক্সবাজার",
     route: "Overnight to the sea · 8h 50m",
     image: "/Photo_2.png",
   },
   {
     city: "Dhaka → Sylhet",
+    native: "ঢাকা → সিলেট",
     route: "Through tea country · 6h 40m",
     image: "/Photo_3.png",
   },
   {
     city: "Dhaka → Rajshahi",
+    native: "ঢাকা → রাজশাহী",
     route: "Silk City Express · 6h 15m",
     image: "/Photo_4.png",
   },
@@ -122,10 +126,9 @@ export const paymentLogos = {
   bKash: "/bKash_logo.png",
   Nagad: "/Nagad_logo.png",
   Rocket: "/Rocket_logo.png",
-  VISA: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Visa_Inc._logo.svg/120px-Visa_Inc._logo.svg.png",
-  Mastercard:
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Mastercard-logo.svg/120px-Mastercard-logo.svg.png",
-  Amex: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/American_Express_logo_2018.svg/120px-American_Express_logo_2018.svg.png",
+  VISA: "/payment-visa.png",
+  Mastercard: "/payment-mastercard.png",
+  Amex: "/payment-amex.png",
 };
 
 export const faqs = [

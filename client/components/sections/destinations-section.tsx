@@ -1,64 +1,80 @@
 import Image from "next/image";
-import { ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/ui/container";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { ButtonLink } from "@/components/ui/button-link";
 import { destinations } from "@/lib/content";
+import { cn } from "@/lib/utils";
+
+function searchHref(city: string): string {
+  const [origin, destination] = city.split(" → ");
+  const query = new URLSearchParams({
+    origin: origin ?? "",
+    destination: destination ?? "",
+    date: new Date().toISOString().split("T")[0],
+    class: "Any class",
+    passengers: "1 passenger",
+  });
+  return `/searchTrain?${query.toString()}`;
+}
 
 export function DestinationsSection() {
   return (
-    <section id="destinations" className="scroll-mt-16 bg-white py-20 sm:py-24">
+    <section id="destinations" className="scroll-mt-16 bg-white py-16 sm:py-24">
       <Container>
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-10 sm:flex-nowrap">
-          <SectionHeading
-            eyebrow="POPULAR ROUTES"
-            title="Where are you heading today?"
-          />
-          <ButtonLink href="#search" variant="outline" className="hidden sm:inline-flex px-0 py-0 text-[12px] font-semibold text-rail hover:text-rail-soft border-none bg-transparent shadow-none">
-            All routes <ArrowUpRight className="ml-1 size-3.5" />
-          </ButtonLink>
+        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-rail">
+              Popular routes
+            </p>
+            <h2 className="mt-3 max-w-xl font-heading text-4xl font-medium leading-[1.12] tracking-tight text-slate-900 sm:text-5xl">
+              Where are you heading today?
+            </h2>
+          </div>
+          <Link
+            href="/searchTrain"
+            className="inline-flex items-center gap-1.5 pb-1 text-sm font-semibold text-rail transition hover:text-rail-soft"
+          >
+            All routes
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+        {/* Mosaic: big card left (2 rows), wide card top-right, two small below. */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-2 lg:gap-5">
           {destinations.map((destination, index) => (
-            <a
+            <Link
               key={destination.city}
-              href="#search"
+              href={searchHref(destination.city)}
               className={cn(
-                "group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-200",
-                index === 0 ? "lg:col-span-2 lg:row-span-2" : ""
+                "group relative aspect-[4/3] overflow-hidden rounded-2xl bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rail lg:aspect-auto lg:h-full lg:min-h-[220px]",
+                index === 0 && "lg:col-span-2 lg:row-span-2",
+                index === 1 && "lg:col-span-2",
               )}
             >
               <Image
                 src={destination.image}
                 alt={`Train journey ${destination.city}`}
                 fill
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 50vw"
                 className="object-cover transition-transform duration-500 group-hover:scale-105"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
-                <p className="text-xs font-medium text-white/70 uppercase tracking-wider leading-tight">
-                  {destination.city.split(" → ")[0]} · {destination.city.split(" → ")[1]}
-                </p>
-                <h3 className="mt-1 font-heading text-xl font-bold text-white leading-tight sm:text-2xl">
-                  {destination.route.split(" · ")[0]}
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/10 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-5">
+                <h3
+                  className={cn(
+                    "font-heading font-medium text-white",
+                    index === 0 ? "text-2xl sm:text-3xl" : "text-xl",
+                  )}
+                >
+                  {destination.city}
                 </h3>
-                <p className="mt-1.5 text-sm text-white/70 leading-6">
-                  {destination.route.split(" · ").slice(1).join(" · ")}
-                </p>
+                <p className="mt-0.5 text-xs text-white/75">{destination.native}</p>
+                <p className="mt-1 text-xs text-white/65">{destination.route}</p>
               </div>
-              <span className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-white/20 text-white backdrop-blur-sm shadow-lg">
-                <ArrowUpRight className="size-4" />
-              </span>
-            </a>
+            </Link>
           ))}
         </div>
       </Container>
     </section>
   );
-}
-
-function cn(...classes: (string | undefined | null | false)[]) {
-  return classes.filter(Boolean).join(" ");
 }

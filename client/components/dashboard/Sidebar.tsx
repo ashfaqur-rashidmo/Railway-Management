@@ -19,7 +19,6 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { Brand } from "@/components/ui/brand";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/lib/roles";
 
@@ -126,9 +125,10 @@ export function DashboardSidebar({
 
   return (
     <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:border-b-0 lg:border-r">
-      <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5 lg:pt-5">
-        <Brand href={homeHref} />
-        <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-rail lg:hidden">
+      {/* No brand here: the site navbar already shows it. Keep only the
+          role pill on mobile so the current dashboard is still obvious. */}
+      <div className="flex justify-end px-4 pt-3 lg:hidden">
+        <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-rail">
           {ROLE_LABELS[role]}
         </span>
       </div>

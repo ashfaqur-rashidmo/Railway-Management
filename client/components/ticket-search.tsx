@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { SearchBar } from "@/components/search/SearchBar";
 import type { SearchParams } from "@/lib/train-search-types";
 
+/** Hero booking card (Figma): Book a seat / Find my booking tabs + search. */
 export function TicketSearch() {
   const router = useRouter();
 
@@ -23,43 +24,36 @@ export function TicketSearch() {
       id="search"
       role="search"
       aria-label="Search train tickets"
-      className="rounded-2xl border border-white/40 bg-white/95 p-4 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-5"
+      className="overflow-hidden rounded-2xl bg-white text-left shadow-[0_32px_70px_-28px_rgba(0,0,0,0.5)]"
     >
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex gap-3 border-b-2 border-transparent pb-1">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 pt-4">
+        <div className="flex gap-5">
           <button
             type="button"
-            className="border-b-2 border-rail pb-2 text-sm font-semibold text-rail transition-colors"
+            aria-pressed="true"
+            className="-mb-px border-b-2 border-slate-900 pb-3 text-sm font-semibold text-slate-900"
           >
             Book a seat
           </button>
           <button
             type="button"
-            className="pb-2 text-sm font-semibold text-slate-500 transition-colors hover:text-slate-700"
+            aria-pressed="false"
+            className="-mb-px border-b-2 border-transparent pb-3 text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
           >
             Find my booking
           </button>
         </div>
-        <p className="hidden text-xs text-slate-400 sm:block">
+        <p className="hidden pb-3 text-xs text-slate-400 sm:block">
           One-way · up to 4 passengers per booking
         </p>
       </div>
 
-      <SearchBar
-        variant="light"
-        onSearch={handleSearch}
-        className="border-0 bg-transparent p-0 shadow-none"
-      />
-
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500">
-        {["No booking fees", "Instant e-tickets", "24/7 support"].map((item) => (
-          <span key={item} className="inline-flex items-center gap-1.5">
-            <span className="size-3.5 text-rail" aria-hidden="true">
-              ✓
-            </span>
-            {item}
-          </span>
-        ))}
+      <div className="px-5 py-4 sm:px-6 sm:py-5">
+        <SearchBar
+          variant="hero"
+          onSearch={handleSearch}
+          className="border-0 bg-transparent p-0 shadow-none"
+        />
       </div>
     </div>
   );

@@ -132,4 +132,10 @@
   html {
     @apply font-sans;
   }
+  /* Defensive: a stray wide child should never stretch the page sideways
+     on mobile. `clip` (unlike `hidden`) does not break position: sticky. */
+  html,
+  body {
+    overflow-x: clip;
+  }
 }

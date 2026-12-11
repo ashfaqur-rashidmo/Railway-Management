@@ -92,7 +92,7 @@ export function TrainsSection({
 
   return (
     <div className="grid gap-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-heading text-lg font-bold text-slate-900">
             Trains {trains !== null && `(${trains.length})`}
@@ -126,7 +126,7 @@ export function TrainsSection({
             No trains match. {canManage && "Add one below."}
           </p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
+          <div className="mt-4 w-full max-w-full overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">

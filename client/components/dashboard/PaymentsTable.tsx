@@ -46,7 +46,7 @@ export function PaymentsTable() {
   }, [load]);
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <h2 className="font-heading text-lg font-bold text-slate-900">
         Payments {payments !== null && `(${payments.length})`}
       </h2>
@@ -69,7 +69,7 @@ export function PaymentsTable() {
           will appear here.
         </p>
       ) : (
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4 w-full max-w-full overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
