@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { authClient, useSession } from "@/lib/auth-client";
+import { dashboardPathForRole, getUserRole } from "@/lib/roles";
 
 const PLACEHOLDER_AVATAR = "/avatar-placeholder.svg";
 
@@ -53,6 +54,9 @@ export function AuthNavActions({ onNavigate }: { onNavigate?: () => void }) {
     );
   }
 
+  const dashboardHref = dashboardPathForRole(
+    getUserRole((user as { role?: unknown }).role),
+  );
   const displayName = user.name || user.email || "Account";
   const avatarSrc = user.image && user.image.trim().length > 0 ? user.image : PLACEHOLDER_AVATAR;
   const avatarAlt = user.image ? `${displayName} profile picture` : "Profile picture placeholder";
@@ -60,7 +64,7 @@ export function AuthNavActions({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex items-center gap-2">
       <Link
-        href="/dashboard"
+        href={dashboardHref}
         onClick={onNavigate}
         className="inline-flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-rail"
       >
@@ -77,7 +81,7 @@ export function AuthNavActions({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
 
       <Link
-        href="/dashboard"
+        href={dashboardHref}
         onClick={onNavigate}
         className="rounded-lg px-3 py-2 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-rail"
       >

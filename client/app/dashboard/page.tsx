@@ -1,6 +1,13 @@
 import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth-guards";
+import { dashboardPathForRole, getUserRole } from "@/lib/roles";
 
-/** /dashboard lands on the passenger dashboard (role guards return later). */
-export default function DashboardPage() {
-  redirect("/dashboard/passenger");
+/**
+ * /dashboard routes by the signed-in user's role (guards stay off for
+ * now: signed-out visitors land on the passenger dashboard).
+ */
+export default async function DashboardPage() {
+  const session = await getSession();
+  const role = (session?.user as { role?: unknown } | undefined)?.role;
+  redirect(dashboardPathForRole(getUserRole(role)));
 }
