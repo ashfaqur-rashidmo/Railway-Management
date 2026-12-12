@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Bot, SendHorizonal } from "lucide-react";
 import { api } from "@/lib/api";
+import { useSession } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
 type ChatMessage = {
@@ -26,6 +27,15 @@ const GREETING: ChatMessage = {
  * Keeps only presentation state here — fetching goes through lib/api.
  */
 export function ChatPanel() {
+  const { data: session } = useSession();
+  const role = (session?.user as { role?: string } | undefined)?.role;
+  const isStaff = role === "admin" || role === "operator";
+  const suggestions = [
+    ...SUGGESTIONS,
+    ...(session?.user ? ["Show my bookings"] : []),
+    ...(isStaff ? ["Show latest payments"] : []),
+  ];
+
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -132,7 +142,7 @@ export function ChatPanel() {
 
         {showSuggestions && (
           <div className="flex flex-wrap gap-2 pl-10">
-            {SUGGESTIONS.map((suggestion) => (
+            {suggestions.map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"

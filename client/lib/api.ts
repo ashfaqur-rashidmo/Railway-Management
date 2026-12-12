@@ -2,6 +2,9 @@ const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:5000';
 
 async function request(path: string, options: RequestInit = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
+    // Send the Better Auth session cookie so protected API routes
+    // (e.g. payment init) can see who is signed in.
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...options.headers,

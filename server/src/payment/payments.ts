@@ -3,6 +3,7 @@ import { Router, type Request, type Response } from 'express';
 import { ObjectId } from 'mongodb';
 import SSLCommerzPayment from 'sslcommerz-lts';
 import { db } from '../db.ts';
+import { requireAdmin, requireAuth } from '../middleware/auth.ts';
 
 export const paymentsRouter = Router();
 
@@ -16,8 +17,8 @@ const clientBaseUrl = (
   process.env.NEXT_PUBLIC_CLIENT_URL ?? 'http://localhost:3000'
 ).replace(/\/$/, '');
 
-// GET /payment/list -> recent payment records (admin dashboard).
-paymentsRouter.get('/list', async (_req: Request, res: Response) => {
+// GET /payment/list -> recent payment records (admin only).
+paymentsRouter.get('/list', requireAdmin, async (_req: Request, res: Response) => {
   try {
     const payments = await db
       .collection<PaymentRecord>('payments')
@@ -33,8 +34,8 @@ paymentsRouter.get('/list', async (_req: Request, res: Response) => {
 });
 
 // GET /payment (alias /payments) -> service info + all payment records,
-// newest first (max 100), so the data is visible at a glance.
-paymentsRouter.get('/', async (_req: Request, res: Response) => {
+// newest first (max 100). Payment data is admin-only.
+paymentsRouter.get('/', requireAdmin, async (_req: Request, res: Response) => {
   try {
     const payments = await db
       .collection<PaymentRecord>('payments')
@@ -268,13 +269,14 @@ async function confirmBooking(
   await recordPayment(booking, params, 'SUCCESS', pnr);
 }
 
-// POST /payment/init { bookingId, paymentMethod? } — starts an SSLCommerz
-// payment session for a saved (UNPAID) booking and returns the gateway URL.
+// POST /payment/init { bookingId, paymentMethod? } — requires a signed-in
+// session (any role). Starts an SSLCommerz payment session for a saved
+// (UNPAID) booking and returns the gateway URL.
 // The server pulls the booking itself: amount, passenger and contact all
 // come from the database, never from client-sent values (only the booking
 // reference and the traveller's preferred method come in the body).
 // Without bookingId it falls back to the demo session (placeholders).
-paymentsRouter.post('/init', async (req: Request, res: Response) => {
+paymentsRouter.post('/init', requireAuth, async (req: Request, res: Response) => {
   const storeId = process.env.SSL_COMMERZ_STORE_ID;
   const storePassword = process.env.SSL_COMMERZ_STORE_PASS;
 

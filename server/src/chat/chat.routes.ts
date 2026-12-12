@@ -1,6 +1,9 @@
 import { GoogleGenAI } from "@google/genai";
-import { Router } from "express";
+import { Router, type Response } from "express";
+import { ObjectId } from "mongodb";
 import { getGeminiKey } from "../config/env.ts";
+import { db } from "../db.ts";
+import type { SessionUser } from "../middleware/auth.ts";
 
 export const chatRouter = Router();
 
@@ -64,6 +67,137 @@ const ai = new GoogleGenAI({
   apiKey: env.getGeminiKey
 });
 
+// --- Role-aware data answers (passenger: own bookings; staff: latest payments) ---
+
+type ChatBooking = {
+  _id?: ObjectId;
+  trainName?: string;
+  date?: string;
+  status?: string;
+  pnr?: string;
+  seats?: string[];
+  totalAmount?: number;
+  passengers?: { fullName?: string }[];
+  contact?: { email?: string; mobile?: string };
+  createdAt?: Date;
+};
+
+type ChatPayment = {
+  _id?: ObjectId;
+  bookingId?: ObjectId;
+  tranId?: string;
+  amount?: number;
+  status?: string;
+  paidWith?: string | null;
+  paymentMethod?: string | null;
+  pnr?: string | null;
+  createdAt?: Date;
+};
+
+function formatWhen(value?: Date | string): string {
+  if (!value) return "";
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+async function latestPaymentLine(bookingId: ObjectId): Promise<string | null> {
+  const payment = await db
+    .collection<ChatPayment>("payments")
+    .findOne({ bookingId }, { sort: { createdAt: -1 } });
+  if (!payment) return null;
+  const method = payment.paidWith || payment.paymentMethod || "SSLCommerz";
+  return `Latest payment: ${payment.status} · ৳${payment.amount} via ${method}`;
+}
+
+/** The signed-in passenger's own bookings, newest first. */
+async function ownBookingsAnswer(email: string): Promise<string> {
+  const bookings = await db
+    .collection<ChatBooking>("bookings")
+    .find({ "contact.email": email.toLowerCase() })
+    .sort({ createdAt: -1 })
+    .limit(5)
+    .toArray();
+
+  if (bookings.length === 0) {
+    return `You have no bookings under ${email} yet. Search trains to book your first trip!`;
+  }
+
+  const lines: string[] = [`Your latest bookings (for ${email}):`];
+  for (const booking of bookings) {
+    const pnr = booking.pnr ? `, PNR ${booking.pnr}` : "";
+    lines.push(
+      `• ${booking.trainName ?? "Train"} on ${booking.date ?? "?"} — ${booking.status ?? "?"}${pnr}, seats ${(booking.seats ?? []).join(", ")}, ৳${booking.totalAmount}`,
+    );
+    if (booking._id) {
+      const paymentLine = await latestPaymentLine(booking._id);
+      if (paymentLine) lines.push(`  ${paymentLine}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+/** Latest payments platform-wide, with the paying traveller's details. */
+async function latestPaymentsAnswer(limit = 5): Promise<string> {
+  const payments = await db
+    .collection<ChatPayment>("payments")
+    .find({})
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .toArray();
+
+  if (payments.length === 0) {
+    return "No payments have been recorded yet.";
+  }
+
+  const lines: string[] = [`Latest ${payments.length} payment${payments.length === 1 ? "" : "s"}:`];
+  for (const payment of payments) {
+    const booking = payment.bookingId
+      ? await db.collection<ChatBooking>("bookings").findOne({ _id: payment.bookingId })
+      : null;
+    const traveller = booking?.passengers?.map((p) => p.fullName).filter(Boolean).join(", ") || "Unknown traveller";
+    const email = booking?.contact?.email ?? "";
+    const method = payment.paidWith || payment.paymentMethod || "SSLCommerz";
+    lines.push(
+      `• ৳${payment.amount} (${payment.status}) via ${method} — ${traveller}${email ? ` (${email})` : ""}, ${formatWhen(payment.createdAt)}${payment.pnr ? `, PNR ${payment.pnr}` : ""}`,
+    );
+  }
+  return lines.join("\n");
+}
+
+/**
+ * Answers personal-data questions from the database instead of the AI.
+ * Passengers only ever see their own bookings/payments (matched by the
+ * session email); operators/admins additionally see latest payments.
+ * Returns null when the question is not a data question.
+ */
+async function findDataAnswer(
+  message: string,
+  user: SessionUser | null,
+): Promise<string | null> {
+  const text = message.toLowerCase();
+  const wantsBookings = /(my booking|my ticket|my trip|my pnr|my reservation|show.*booking)/.test(text);
+  const wantsLatestPayments = /(latest payment|recent payment|last payment|today'?s payment|payments? received|who paid|latest transaction)/.test(text);
+  const wantsOwnPayment = /(my payment|did i pay|have i paid|payment status)/.test(text);
+
+  if (!wantsBookings && !wantsLatestPayments && !wantsOwnPayment) return null;
+
+  if (!user?.email) {
+    return "Please log in first — then I can show your bookings and payment details here.";
+  }
+
+  const isStaff = user.role === "ADMIN" || user.role === "OPERATOR";
+
+  if (wantsLatestPayments && isStaff) {
+    return latestPaymentsAnswer();
+  }
+  // Passengers (and staff asking about themselves) get their own records.
+  return ownBookingsAnswer(user.email);
+}
+
+function sessionUser(res: Response): SessionUser | null {
+  return (res.locals as { user?: SessionUser }).user ?? null;
+}
+
 chatRouter.get("/general", async (req, res) => {
   try {
     const message =
@@ -71,7 +205,14 @@ chatRouter.get("/general", async (req, res) => {
         ? req.query.message.trim()
         : "Hello, how are you?";
 
-    // Smart FAQ first: instant answer for common questions, no AI call.
+    // Personal data first: signed-in passengers see their own bookings,
+    // operators/admins can ask for the latest payments (from the DB).
+    const dataAnswer = await findDataAnswer(message, sessionUser(res));
+    if (dataAnswer) {
+      return res.send({ message: dataAnswer, source: "data" });
+    }
+
+    // Smart FAQ next: instant answer for common questions, no AI call.
     const faqAnswer = findFaqAnswer(message);
     if (faqAnswer) {
       return res.send({ message: faqAnswer, source: "faq" });
