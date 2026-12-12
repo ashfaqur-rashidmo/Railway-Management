@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, Trash2 } from "lucide-react";
 import { api, type BookingRecord } from "@/lib/api";
+import { TablePagination } from "@/components/dashboard/TablePagination";
 import { formatBdt, formatJourneyDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +25,7 @@ function statusPill(status: string) {
  * All bookings for admin/operator dashboards. Admins can change a
  * booking's status and delete it; operators get the read-only view.
  */
-const PAGE_LIMIT = 10;
+const PAGE_SIZE = 10;
 
 export function BookingsTable({ admin }: { admin: boolean }) {
   const [bookings, setBookings] = useState<BookingRecord[] | null>(null);
@@ -38,29 +39,35 @@ export function BookingsTable({ admin }: { admin: boolean }) {
 
   // Server aggregation: $match (status) + $sort + $lookup (latest payment)
   // + $project, paged with $skip/$limit inside $facet.
-  const load = useCallback(() => {
-    api.bookings
-      .list({
-        all: true,
-        page,
-        limit: PAGE_LIMIT,
-        ...(statusFilter ? { status: statusFilter } : {}),
-      })
-      .then((data) => {
-        setBookings(data.bookings ?? []);
-        setTotal(data.count ?? 0);
-        setTotalPages(data.totalPages ?? 1);
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        setBookings([]);
-        setError(err instanceof Error ? err.message : "Could not load bookings.");
-      });
-  }, [page, statusFilter]);
+  // Pagination parameters: page (1-based) + pageSize (rows per page).
+  const loadBookings = useCallback(
+    (pageToLoad: number, pageSize: number) => {
+      api.bookings
+        .list({
+          all: true,
+          page: pageToLoad,
+          pageSize,
+          ...(statusFilter ? { status: statusFilter } : {}),
+        })
+        .then((data) => {
+          setBookings(data.bookings ?? []);
+          setTotal(data.count ?? 0);
+          setTotalPages(data.totalPages ?? 1);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setBookings([]);
+          setError(
+            err instanceof Error ? err.message : "Could not load bookings.",
+          );
+        });
+    },
+    [statusFilter],
+  );
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadBookings(page, PAGE_SIZE);
+  }, [loadBookings, page]);
 
   const filtered = useMemo(() => {
     if (!bookings) return [];
@@ -272,24 +279,11 @@ export function BookingsTable({ admin }: { admin: boolean }) {
             Page {page} of {totalPages} · {total} bookings · $match → $sort →
             $lookup → $project → $facet ($skip/$limit)
           </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-rail hover:text-rail disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-rail hover:text-rail disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Next
-            </button>
-          </div>
+          <TablePagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
         </div>
       )}
     </section>

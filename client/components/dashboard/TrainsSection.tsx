@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { AddTrainForm } from "@/components/dashboard/AddTrainForm";
+import { TablePagination } from "@/components/dashboard/TablePagination";
 import { cn } from "@/lib/utils";
 
 type TrainRow = {
@@ -34,6 +35,7 @@ export function TrainsSection({
 }) {
   const [trains, setTrains] = useState<TrainRow[] | null>(null);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -64,6 +66,10 @@ export function TrainsSection({
       `${t.code ?? ""} ${t.name ?? ""}`.toLowerCase().includes(needle),
     );
   }, [trains, query]);
+
+  const PAGE_SIZE = 10;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const handleToggleActive = async (train: TrainRow) => {
     setBusyId(train._id);
@@ -102,7 +108,10 @@ export function TrainsSection({
             <span className="sr-only">Search trains</span>
             <input
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search code or name"
               className="h-10 w-56 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-rail focus:ring-2 focus:ring-rail/10"
             />
@@ -139,7 +148,7 @@ export function TrainsSection({
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((train) => (
+                {pageRows.map((train) => (
                   <tr key={train._id} className="border-b border-slate-50">
                     <td className="py-2.5 pr-3 font-mono text-xs font-semibold text-slate-700">
                       {train.code ?? "—"}
@@ -188,6 +197,19 @@ export function TrainsSection({
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {trains !== null && filtered.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            <p className="text-xs text-slate-400">
+              Page {page} of {totalPages} · {filtered.length} trains
+            </p>
+            <TablePagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
           </div>
         )}
       </section>

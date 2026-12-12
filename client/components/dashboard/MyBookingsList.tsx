@@ -105,7 +105,7 @@ export function MyBookingsList({
 
   const load = useCallback(() => {
     api.bookings
-      .list({ email })
+      .list({ email, page: 1, pageSize: 20 })
       .then((data) => {
         setBookings(data.bookings ?? []);
         setLoadError(null);

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { api } from "@/lib/api";
+import { TablePagination } from "@/components/dashboard/TablePagination";
 
 type Stop = { station?: string; arrival?: string; departure?: string };
 type TrainRow = {
@@ -28,6 +29,7 @@ export function JourneysTable() {
   const [rows, setRows] = useState<JourneyRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
 
   const load = useCallback(() => {
     api.trains
@@ -71,6 +73,10 @@ export function JourneysTable() {
     );
   }, [rows, query]);
 
+  const PAGE_SIZE = 10;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   return (
     <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -82,7 +88,10 @@ export function JourneysTable() {
           <span className="sr-only">Search journeys</span>
           <input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search train or station"
             className="h-10 w-56 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition focus:border-rail focus:ring-2 focus:ring-rail/10"
           />
@@ -116,7 +125,7 @@ export function JourneysTable() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((row, index) => (
+              {pageRows.map((row, index) => (
                 <tr key={`${row.trainId}-${index}`} className="border-b border-slate-50">
                   <td className="py-2.5 pr-3 font-medium text-slate-900">{row.trainLabel}</td>
                   <td className="py-2.5 pr-3 text-slate-600">
@@ -129,6 +138,19 @@ export function JourneysTable() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {rows !== null && filtered.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <p className="text-xs text-slate-400">
+            Page {page} of {totalPages} · {filtered.length} journeys
+          </p>
+          <TablePagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
         </div>
       )}
     </section>

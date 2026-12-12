@@ -309,18 +309,22 @@ router.post('/', async (req: Request, res: Response) => {
   }
 });
 
-function parsePageParams(req: Request): { page: number; limit: number } {
+/** Pagination from ?page=&pageSize= (legacy ?limit= still accepted). */
+function parsePageParams(req: Request): { page: number; pageSize: number } {
   const pageRaw = Number.parseInt(String(req.query.page ?? '1'), 10);
-  const limitRaw = Number.parseInt(String(req.query.limit ?? '20'), 10);
+  const pageSizeRaw = Number.parseInt(
+    String(req.query.pageSize ?? req.query.limit ?? '20'),
+    10,
+  );
   return {
     page: Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1,
-    limit: Number.isFinite(limitRaw)
-      ? Math.min(100, Math.max(1, limitRaw))
+    pageSize: Number.isFinite(pageSizeRaw)
+      ? Math.min(100, Math.max(1, pageSizeRaw))
       : 20,
   };
 }
 
-// GET /bookings?email=...&status=...&page=1&limit=20
+// GET /bookings?email=...&status=...&page=1&pageSize=20
 // Aggregation pipeline: $match (traveller/status filter) -> $sort (newest)
 // -> $lookup (latest payment per booking) -> $project (response shape)
 // -> $facet ($skip/$limit page + matching total in one round trip).
@@ -335,8 +339,8 @@ router.get('/', async (req: Request, res: Response) => {
     typeof req.query.mobile === 'string' ? req.query.mobile.trim() : '';
   const status =
     typeof req.query.status === 'string' ? req.query.status.trim() : '';
-  const { page, limit } = parsePageParams(req);
-  const skip = (page - 1) * limit;
+  const { page, pageSize } = parsePageParams(req);
+  const skip = (page - 1) * pageSize;
 
   const and: Record<string, unknown>[] = [];
   const travellerConditions: Record<string, unknown>[] = [];
@@ -394,7 +398,7 @@ router.get('/', async (req: Request, res: Response) => {
         {
           $facet: {
             metadata: [{ $count: 'total' }],
-            data: [{ $skip: skip }, { $limit: limit }],
+            data: [{ $skip: skip }, { $limit: pageSize }],
           },
         },
       ])
@@ -406,8 +410,9 @@ router.get('/', async (req: Request, res: Response) => {
       count: total,
       total,
       page,
-      limit,
-      totalPages: Math.max(1, Math.ceil(total / limit)),
+      pageSize,
+      limit: pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
       bookings: list,
     });
   } catch (err) {
@@ -529,12 +534,12 @@ router.delete('/:id', async (req: Request, res: Response) => {
   }
 });
 
-// GET /bookings/agg?date=YYYY-MM-DD&page=1&limit=10
+// GET /bookings/agg?date=YYYY-MM-DD&page=1&pageSize=10
 // Confirmed revenue grouped by train + travel date:
 // $match (confirmed, optional date) -> $group (revenue per train/day)
 // -> $sort (biggest first) -> $skip/$limit (page) -> $project (shape).
 router.get('/agg', async (req: Request, res: Response) => {
-  const { page, limit } = parsePageParams(req);
+  const { page, pageSize: limit } = parsePageParams(req);
   const date =
     typeof req.query.date === 'string' ? req.query.date.trim() : '';
   const match: Record<string, unknown> = { status: 'CONFIRMED' };

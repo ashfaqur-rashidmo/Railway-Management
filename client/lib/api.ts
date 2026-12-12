@@ -73,6 +73,8 @@ export const api = {
       status?: string;
       all?: boolean;
       page?: number;
+      pageSize?: number;
+      /** @deprecated use pageSize */
       limit?: number;
     }) => {
       const qs = new URLSearchParams(
@@ -168,6 +170,8 @@ export type BookingListResponse = {
   count: number;
   total: number;
   page: number;
+  pageSize: number;
+  /** Alias of pageSize (kept for older callers). */
   limit: number;
   totalPages: number;
   bookings: BookingRecord[];

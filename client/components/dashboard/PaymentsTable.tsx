@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, type PaymentRecordFront } from "@/lib/api";
+import { TablePagination } from "@/components/dashboard/TablePagination";
 import { formatBdt } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ function statusPill(status: string) {
 /** All payment records (admin dashboard), newest first. */
 export function PaymentsTable() {
   const [payments, setPayments] = useState<PaymentRecordFront[] | null>(null);
+  const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -44,6 +46,16 @@ export function PaymentsTable() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const PAGE_SIZE = 10;
+  const totalPages = Math.max(
+    1,
+    Math.ceil((payments?.length ?? 0) / PAGE_SIZE),
+  );
+  const pageRows = (payments ?? []).slice(
+    (page - 1) * PAGE_SIZE,
+    page * PAGE_SIZE,
+  );
 
   return (
     <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -82,7 +94,7 @@ export function PaymentsTable() {
               </tr>
             </thead>
             <tbody>
-              {payments.map((payment) => (
+              {pageRows.map((payment) => (
                 <tr key={payment._id} className="border-b border-slate-50 align-top">
                   <td className="whitespace-nowrap py-3 pr-3 text-slate-600">
                     {formatDateTime(payment.createdAt)}
@@ -112,6 +124,19 @@ export function PaymentsTable() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {payments !== null && payments.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <p className="text-xs text-slate-400">
+            Page {page} of {totalPages} · {payments.length} payments
+          </p>
+          <TablePagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
         </div>
       )}
     </section>
