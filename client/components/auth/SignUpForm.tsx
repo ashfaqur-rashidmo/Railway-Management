@@ -1,17 +1,16 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
 export function SignUpForm() {
-  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -51,8 +50,14 @@ export function SignUpForm() {
         return;
       }
 
-      router.push("/");
-      router.refresh();
+      // Email verification is required before sign-in: Better Auth sent the
+      // verification email on sign-up, so guide the user to their inbox
+      // instead of dropping them on the home page unverified.
+      setNotice(
+        `We've sent a verification email to ${trimmedEmail}. Open it to verify your account, then sign in.`,
+      );
+      setPassword("");
+      setConfirmPassword("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create your account. Please try again.");
     } finally {
@@ -115,12 +120,12 @@ export function SignUpForm() {
       </div>
 
             <div className="grid gap-2">
-        <label htmlFor="password" className="text-sm font-medium text-slate-800">
-          Password
+        <label htmlFor="confirmPassword" className="text-sm font-medium text-slate-800">
+          Confirm password
         </label>
         <input
-          id="confirm password"
-          name="confirm password"
+          id="confirmPassword"
+          name="confirmPassword"
           type="password"
           required
           minLength={8}
@@ -135,6 +140,15 @@ export function SignUpForm() {
       {error && (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
+        </p>
+      )}
+
+      {notice && (
+        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-rail">
+          {notice}{" "}
+          <a href="/signin" className="font-semibold underline underline-offset-2">
+            Go to sign in
+          </a>
         </p>
       )}
 

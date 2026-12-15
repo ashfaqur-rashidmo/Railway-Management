@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "auth:create-admin": "node scripts/create-initial-admin.mjs",
+    "auth:backfill-users": "node scripts/backfill-existing-users.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

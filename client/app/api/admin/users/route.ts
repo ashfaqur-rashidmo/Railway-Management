@@ -1,3 +1,4 @@
+import { getUserRole } from "@/lib/roles";
 import { getSession } from "@/lib/auth-guards";
 import { listUsers } from "@/lib/admin-users";
 
@@ -5,15 +6,15 @@ function errorResponse(status: number, code: string, message: string) {
   return Response.json({ error: { code, message } }, { status });
 }
 
-// TODO: Restrict to admins only (see docs/api-design.md §2.4) before
-// production. For now any signed-in user may list users so the
-// Users & roles screen can be built and tested; unauthenticated
-// requests are still rejected.
+// Admin only — the user list contains names/emails of every account.
 export async function GET() {
   const session = await getSession();
 
   if (!session) {
     return errorResponse(401, "UNAUTHENTICATED", "You must be signed in.");
+  }
+  if (getUserRole((session.user as { role?: unknown }).role) !== "admin") {
+    return errorResponse(403, "FORBIDDEN", "Only admins can list users.");
   }
 
   try {

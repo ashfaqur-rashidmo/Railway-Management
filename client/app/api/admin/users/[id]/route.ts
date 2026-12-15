@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getUserRole } from "@/lib/roles";
 import { getSession } from "@/lib/auth-guards";
 import { updateUserRole } from "@/lib/admin-users";
 
@@ -10,10 +11,9 @@ function errorResponse(status: number, code: string, message: string) {
   return Response.json({ error: { code, message } }, { status });
 }
 
-// TODO: Restrict to admins only (see docs/api-design.md §2.4) before
-// production. For now any signed-in user may change a role so the
-// Users & roles screen can be built and tested; unauthenticated
-// requests are still rejected.
+// Admin only. (The Users & roles screen itself uses Better Auth's
+// built-in admin.setRole endpoint; this route stays as a guarded
+// fallback with identical semantics.)
 export async function PATCH(
   request: Request,
   ctx: RouteContext<"/api/admin/users/[id]">
@@ -22,6 +22,9 @@ export async function PATCH(
 
   if (!session) {
     return errorResponse(401, "UNAUTHENTICATED", "You must be signed in.");
+  }
+  if (getUserRole((session.user as { role?: unknown }).role) !== "admin") {
+    return errorResponse(403, "FORBIDDEN", "Only admins can change roles.");
   }
 
   let body: unknown;

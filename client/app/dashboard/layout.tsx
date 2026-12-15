@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { requireSession } from "@/lib/auth-guards";
 
 /**
  * Shared dashboard shell for passenger, operator, and admin.
- * Auth/role enforcement is intentionally OFF for now so the dashboards
- * can be built and tested easily — re-enable requireSession/requireRole
- * (lib/auth-guards.ts) before production.
+ * A verified Better Auth session is required (unverified users cannot
+ * sign in); each role segment adds its own role guard in its layout.
  */
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: {
   children: ReactNode;
 }) {
+  await requireSession();
+
   return <DashboardShell>{children}</DashboardShell>;
 }

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, AlertCircle, Search } from "lucide-react";
 import { RoleSelect } from "@/components/auth/RoleSelect";
+import { authClient } from "@/lib/auth-client";
 import type { ManagedUser } from "@/lib/admin-users";
 import type { UserRole } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -93,23 +94,16 @@ export function UsersRoleTable({
     setStatus(null);
 
     try {
-      const response = await fetch(`/api/admin/users/${user.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: nextRole }),
+      // Better Auth Admin plugin endpoint — server enforces admin role.
+      const { error } = await authClient.admin.setRole({
+        userId: user.id,
+        role: nextRole,
       });
-      const data = (await response.json().catch(() => null)) as {
-        user?: ManagedUser;
-        error?: { message?: string };
-      } | null;
-
-      if (!response.ok || !data?.user) {
-        throw new Error(
-          data?.error?.message ?? "Could not update this user's role. Try again."
-        );
+      if (error) {
+        throw new Error(error.message ?? "Could not update this user's role. Try again.");
       }
 
-      const updatedUser = data.user;
+      const updatedUser = { ...user, role: nextRole };
       setUsers((current) =>
         current.map((entry) => (entry.id === updatedUser.id ? updatedUser : entry))
       );

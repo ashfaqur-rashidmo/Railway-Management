@@ -11,6 +11,8 @@ export function SignInForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resent, setResent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -34,7 +36,12 @@ export function SignInForm() {
       });
 
       if (result.error) {
-        setError(result.error.message ?? "Could not sign in. Please check your email and password.");
+        const message =
+          result.error.message ??
+          "Could not sign in. Please check your email and password.";
+        setError(message);
+        // Better Auth blocks unverified accounts — offer a resend.
+        setNeedsVerification(/verif/i.test(message));
         return;
       }
 
@@ -87,6 +94,32 @@ export function SignInForm() {
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
         </p>
+      )}
+
+      {needsVerification && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+          <p>Your email isn’t verified yet. Check your inbox for the verification link.</p>
+          {resent ? (
+            <p className="mt-1.5 font-medium text-rail">
+              Verification email sent again — please check your inbox.
+            </p>
+          ) : (
+            <button
+              type="button"
+              onClick={async () => {
+                const result = await authClient.sendVerificationEmail({
+                  email: email.trim(),
+                  callbackURL: "/dashboard",
+                });
+                if (!result.error) setResent(true);
+                else setError(result.error.message ?? "Could not resend the verification email.");
+              }}
+              className="mt-1.5 font-semibold text-rail underline underline-offset-2"
+            >
+              Resend verification email
+            </button>
+          )}
+        </div>
       )}
 
       <Button type="submit" disabled={isSubmitting} className="h-11 w-full rounded-lg bg-rail text-sm font-semibold text-white hover:bg-rail-soft">
