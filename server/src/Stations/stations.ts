@@ -31,10 +31,10 @@ function toId(value: string): ObjectId | null {
   return ObjectId.isValid(value) ? new ObjectId(value) : null;
 }
 
-// TODO(auth): when Better Auth is added, remove `!user` so login is required.
+// Login is required: only a signed-in ADMIN may manage stations.
 function isAdmin(res: Response): boolean {
   const user = res.locals.user;
-  return !user || user.role === 'ADMIN';
+  return user?.role === 'ADMIN';
 }
 
 // GET /stations  -> list stations. Use ?active=true or ?active=false to filter.

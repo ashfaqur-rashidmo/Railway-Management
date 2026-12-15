@@ -40,10 +40,10 @@ function getUser(res: Response): { id?: string; role?: string } | undefined {
   return res.locals.user ?? undefined;
 }
 
-// TODO(auth): when Better Auth is added, remove `!user` so login is required.
+// Login is required: only a signed-in ADMIN may create/delete trains.
 function isAdmin(res: Response): boolean {
   const user = getUser(res);
-  return !user || user.role === 'ADMIN';
+  return user?.role === 'ADMIN';
 }
 
 // Operators may only see and edit trains assigned to them.
@@ -140,7 +140,10 @@ router.post('', async (req, res) => {
 // Admin can edit everything. Operators can edit name/active on their own trains.
 router.patch('/:id', async (req, res) => {
   const user = getUser(res);
-  if (user && user.role !== 'ADMIN' && user.role !== 'OPERATOR') {
+  if (!user) {
+    return fail(res, 401, 'UNAUTHENTICATED', 'You must be signed in to edit trains.');
+  }
+  if (user.role !== 'ADMIN' && user.role !== 'OPERATOR') {
     return fail(res, 403, 'FORBIDDEN', 'You cannot edit trains.');
   }
 

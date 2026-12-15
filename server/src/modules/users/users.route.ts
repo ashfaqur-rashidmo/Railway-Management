@@ -1,6 +1,7 @@
 import express, { type Request, type Response } from 'express';
 import { ObjectId } from 'mongodb';
 import { db } from '../../db.ts';
+import { requireAdmin } from '../../middleware/auth.ts';
 
 const router = express.Router();
 
@@ -22,7 +23,8 @@ function toPublicUser(doc: Record<string, unknown>): Record<string, unknown> {
 }
 
 // GET /users (alias /user) -> all accounts, newest first (max 100).
-router.get('/', async (_req: Request, res: Response) => {
+// Admin only: account lists are not public data.
+router.get('/', requireAdmin, async (_req: Request, res: Response) => {
   try {
     const docs = await db
       .collection('user')
@@ -38,8 +40,8 @@ router.get('/', async (_req: Request, res: Response) => {
   }
 });
 
-// GET /users/:id -> one account.
-router.get('/:id', async (req: Request, res: Response) => {
+// GET /users/:id -> one account (admin only).
+router.get('/:id', requireAdmin, async (req: Request, res: Response) => {
   const raw = String(req.params.id);
   const filter = ObjectId.isValid(raw) ? { _id: new ObjectId(raw) } : { _id: raw as never };
   try {

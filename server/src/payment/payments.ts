@@ -72,6 +72,7 @@ type BookingForPayment = {
   paymentMethod?: string;
   pnr?: string;
   passengers?: { fullName?: string }[];
+  userId?: ObjectId | string | null;
   contact?: { mobile?: string; email?: string };
 };
 
@@ -316,6 +317,22 @@ paymentsRouter.post('/init', requireAuth, async (req: Request, res: Response) =>
     }
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found.' });
+    }
+    // Only the booking's owner (or staff) may pay for it.
+    const payer = res.locals.user as
+      | { id?: string; role?: string; email?: string }
+      | undefined;
+    const isStaff = payer?.role === 'OPERATOR' || payer?.role === 'ADMIN';
+    const isOwner =
+      Boolean(payer?.id) && booking.userId != null && String(booking.userId) === payer?.id;
+    const isContact =
+      Boolean(payer?.email) &&
+      booking.contact?.email?.toLowerCase() === payer?.email?.toLowerCase();
+    if (!isStaff && !isOwner && !isContact) {
+      return res.status(403).json({
+        success: false,
+        message: 'This booking belongs to another account.',
+      });
     }
     if (booking.status !== 'UNPAID') {
       return res.status(409).json({

@@ -7,6 +7,7 @@ export type SessionUser = {
   /** Uppercase role: PASSENGER | OPERATOR | ADMIN (matches route checks). */
   role: string;
   email?: string;
+  emailVerified?: boolean;
 };
 
 function readCookie(req: Request, name: string): string | null {
@@ -62,10 +63,16 @@ export async function userFromSessionCookie(
     );
   if (!user) return null;
 
+  // Better Auth already blocks unverified sign-ins; this is defence in
+  // depth (e.g. a session minted before verification was required).
+  // Legacy accounts without the field are treated as verified.
+  if (user.emailVerified === false) return null;
+
   return {
     id: userId,
     role: String(user.role ?? 'passenger').toUpperCase(),
     email: typeof user.email === 'string' ? user.email : undefined,
+    emailVerified: user.emailVerified !== false,
   };
 }
 
@@ -95,6 +102,29 @@ export async function requireAuth(
     return res.status(401).json({
       success: false,
       message: 'You must be signed in to do that.',
+    });
+  }
+  res.locals.user = user;
+  return next();
+}
+
+/** Requires a signed-in operator or admin (staff APIs). */
+export async function requireStaff(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const user = await userFromSessionCookie(req).catch(() => null);
+  if (!user) {
+    return res.status(401).json({
+      success: false,
+      message: 'You must be signed in to do that.',
+    });
+  }
+  if (user.role !== 'OPERATOR' && user.role !== 'ADMIN') {
+    return res.status(403).json({
+      success: false,
+      message: 'Operator or admin access required.',
     });
   }
   res.locals.user = user;

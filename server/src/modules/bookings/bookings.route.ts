@@ -1,6 +1,11 @@
 import express, { type Request, type Response } from 'express';
 import { ObjectId } from 'mongodb';
 import { db } from '../../db.ts';
+import {
+  requireAuth,
+  requireStaff,
+  type SessionUser,
+} from '../../middleware/auth.ts';
 
 const router = express.Router();
 
@@ -75,6 +80,24 @@ function fail(res: Response, status: number, code: string, message: string) {
 
 function toId(value: string): ObjectId | null {
   return ObjectId.isValid(value) ? new ObjectId(value) : null;
+}
+
+/** Signed-in user populated by optionalAuth/requireAuth (role is uppercase). */
+function sessionUser(res: Response): SessionUser | undefined {
+  return res.locals.user as SessionUser | undefined;
+}
+
+function isStaff(user: SessionUser | undefined): boolean {
+  return user?.role === 'OPERATOR' || user?.role === 'ADMIN';
+}
+
+/** A booking belongs to the signed-in user who created it (userId) or whose account email is the contact email (legacy bookings). */
+function ownsBooking(user: SessionUser | undefined, booking: Booking): boolean {
+  if (!user) return false;
+  if (booking.userId && String(booking.userId) === user.id) return true;
+  return Boolean(
+    user.email && booking.contact?.email?.toLowerCase() === user.email.toLowerCase(),
+  );
 }
 
 function cleanString(value: unknown, maxLength: number): string {
@@ -172,7 +195,9 @@ function parsePassenger(
 
 // POST /bookings -> save a booking as UNPAID. Payment comes later; the
 // status only changes once payment succeeds (not part of this endpoint).
-router.post('/', async (req: Request, res: Response) => {
+// Sign-in required; the owner is always the session user (a userId sent
+// in the body is never trusted).
+router.post('/', requireAuth, async (req: Request, res: Response) => {
   const body = (req.body ?? {}) as Record<string, unknown>;
 
   const trainId = typeof body.trainId === 'string' ? toId(body.trainId) : null;
@@ -267,10 +292,10 @@ router.post('/', async (req: Request, res: Response) => {
     return fail(res, 400, 'VALIDATION_ERROR', 'A positive farePerSeat is required for this train.');
   }
 
-  const userId =
-    typeof body.userId === 'string' && ObjectId.isValid(body.userId)
-      ? new ObjectId(body.userId)
-      : null;
+  const session = sessionUser(res);
+  const userId = session?.id && ObjectId.isValid(session.id)
+    ? new ObjectId(session.id)
+    : null;
 
   const now = new Date();
   const booking: Booking = {
@@ -328,9 +353,13 @@ function parsePageParams(req: Request): { page: number; pageSize: number } {
 // Aggregation pipeline: $match (traveller/status filter) -> $sort (newest)
 // -> $lookup (latest payment per booking) -> $project (response shape)
 // -> $facet ($skip/$limit page + matching total in one round trip).
-// No email/mobile/all = every booking (admin/operator dashboards);
-// ?email= scopes it to one traveller (passenger "My bookings").
-router.get('/', async (req: Request, res: Response) => {
+// Staff (operator/admin) see every booking and may filter by
+// ?email=/?mobile=. Passengers only ever see their own bookings — the
+// filter is forced server-side from the session, never from the query.
+router.get('/', requireAuth, async (req: Request, res: Response) => {
+  const user = sessionUser(res);
+  const staff = isStaff(user);
+
   const email =
     typeof req.query.email === 'string'
       ? req.query.email.trim().toLowerCase()
@@ -344,8 +373,20 @@ router.get('/', async (req: Request, res: Response) => {
 
   const and: Record<string, unknown>[] = [];
   const travellerConditions: Record<string, unknown>[] = [];
-  if (email) travellerConditions.push({ 'contact.email': email });
-  if (mobile) travellerConditions.push({ 'contact.mobile': mobile });
+  if (staff) {
+    if (email) travellerConditions.push({ 'contact.email': email });
+    if (mobile) travellerConditions.push({ 'contact.mobile': mobile });
+  } else {
+    // Own bookings: created by this account, or (legacy) booked with
+    // this account's email as the contact email.
+    const ownerId = user?.id && ObjectId.isValid(user.id)
+      ? new ObjectId(user.id)
+      : null;
+    if (ownerId) travellerConditions.push({ userId: ownerId });
+    if (user?.email) {
+      travellerConditions.push({ 'contact.email': user.email.toLowerCase() });
+    }
+  }
   if (travellerConditions.length > 0) and.push({ $or: travellerConditions });
   if (status) and.push({ status });
   const match = and.length > 0 ? { $and: and } : {};
@@ -423,7 +464,7 @@ router.get('/', async (req: Request, res: Response) => {
 
 // GET /bookings/stats -> $group analytics for the admin activity page:
 // counts/revenue by status, top trains by revenue, revenue by day.
-router.get('/stats', async (_req: Request, res: Response) => {
+router.get('/stats', requireStaff, async (_req: Request, res: Response) => {
   try {
     const [byStatus, byTrain, byDate] = await Promise.all([
       bookings
@@ -486,7 +527,7 @@ router.get('/stats', async (_req: Request, res: Response) => {
 });
 
 // PATCH /bookings/:id { status } -> admin/operator updates a booking status.
-router.patch('/:id', async (req: Request, res: Response) => {
+router.patch('/:id', requireStaff, async (req: Request, res: Response) => {
   const id = toId(String(req.params.id));
   if (!id) return fail(res, 400, 'INVALID_ID', 'Invalid booking id.');
 
@@ -518,7 +559,7 @@ router.patch('/:id', async (req: Request, res: Response) => {
 });
 
 // DELETE /bookings/:id -> remove a booking (admin dashboards).
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', requireStaff, async (req: Request, res: Response) => {
   const id = toId(String(req.params.id));
   if (!id) return fail(res, 400, 'INVALID_ID', 'Invalid booking id.');
 
@@ -538,7 +579,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
 // Confirmed revenue grouped by train + travel date:
 // $match (confirmed, optional date) -> $group (revenue per train/day)
 // -> $sort (biggest first) -> $skip/$limit (page) -> $project (shape).
-router.get('/agg', async (req: Request, res: Response) => {
+router.get('/agg', requireStaff, async (req: Request, res: Response) => {
   const { page, pageSize: limit } = parsePageParams(req);
   const date =
     typeof req.query.date === 'string' ? req.query.date.trim() : '';
@@ -580,13 +621,18 @@ router.get('/agg', async (req: Request, res: Response) => {
 });
 
 // GET /bookings/:id -> one booking (used to verify / before payment).
-router.get('/:id', async (req: Request, res: Response) => {
+// Owner or staff only.
+router.get('/:id', requireAuth, async (req: Request, res: Response) => {
   const id = toId(String(req.params.id));
   if (!id) return fail(res, 400, 'INVALID_ID', 'Invalid booking id.');
 
   try {
     const booking = await bookings.findOne({ _id: id });
     if (!booking) return fail(res, 404, 'NOT_FOUND', 'Booking not found.');
+    const user = sessionUser(res);
+    if (!isStaff(user) && !ownsBooking(user, booking)) {
+      return fail(res, 403, 'FORBIDDEN', 'This booking belongs to another account.');
+    }
     return res.json(booking);
   } catch (err) {
     console.error(err);
